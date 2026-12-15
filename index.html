@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#141414">
+  <title>Carry the One | xPONENTSx</title>
+  <meta name="description" content="Carry the One by xPONENTSx. Five tracks of straight edge hardcore.">
+  <meta property="og:image" content="https://bensonperry.com/xponentsx/art/cover.png">
+  <link rel="icon" href="art/profile.webp">
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="tracks.js?v=1"></script>
+  <script defer src="player.js?v=1"></script>
+</head>
+<body>
+  <main>
+    <header><a href="art/mark.png" data-view><img src="art/banner.webp" alt="xPONENTSx"></a></header>
+    <nav aria-label="Band"><a href="#music" aria-current="location">music</a><a href="#merch">merch</a></nav>
+    <div class="page">
+      <section id="music">
+        <div class="title">
+          <h1>Carry the One</h1>
+          <div>by <a href="art/mark.png" data-view>xPONENTSx</a></div>
+        </div>
+        <a class="cover" href="art/cover.png" data-view><img src="art/cover.webp" width="350" height="350" alt="Carry the One cover art"></a>
+        <div class="record">
+          <audio preload="metadata"></audio>
+          <div class="player">
+            <button class="play" aria-label="Play"></button>
+            <div class="controls">
+              <div class="status"><strong aria-live="polite" id="now"></strong><span id="time"></span></div>
+              <div class="transport">
+                <input type="range" min="0" max="1" step=".01" value="0" aria-label="Seek">
+                <button class="skip prev" aria-label="Previous track"></button>
+                <button class="skip next" aria-label="Next track"></button>
+              </div>
+            </div>
+          </div>
+          <h2>Digital Album</h2>
+          <div id="runtime"></div>
+          <ol></ol>
+          <p class="date">released December 15, 2026</p>
+        </div>
+      </section>
+      <aside>
+        <a href="art/profile.png" data-view><img width="120" height="120" src="art/profile.webp" alt="Straight edge"></a>
+        <div><h2>xPONENTSx</h2><p>Straight edge hardcore</p><p class="motto">INHUMAN BEATDOWN</p></div>
+      </aside>
+      <section id="merch">
+        <h2>merch</h2>
+        <div class="items">
+          <a href="art/shirt.png" data-view><img src="art/shirt.webp" width="1774" height="887" alt="Inhuman Beatdown shirt, front and back">Inhuman Beatdown<span>T-Shirt</span></a>
+          <a href="art/tape.png" data-view><img src="art/tape.webp" width="1254" height="1254" alt="Carry the One cassette and case">Carry the One<span>Cassette</span></a>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog aria-label="Artwork"><button aria-label="Close">×</button><img alt=""></dialog>
+</body>
+</html>
