@@ -1,0 +1,36 @@
+# xPONENTSx • breakdown
+
+Original 21-second instrumental study, separate from the EP. The first four bars push from 81 to 82 BPM. A tom run and pick scrape lead into two bars at 69 BPM and a sustained last chord. The guitars have separate picking, voicings and release times. The bass holds through some of the palm mutes.
+
+## Recording credits
+
+Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.MuldjordKit) by Lars Muldjord, SFZ mapping by kinwie, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Hits were sequenced, retuned, equalized, compressed and mixed. Guitar and picked bass use UNREAL INSTRUMENTS. No audio from the reference records or the Gemini example is in the mix.
+
+## Rebuild
+
+Use an empty working directory outside the checkout. The renderer writes the seven MIDI parts, logs, dry tracks, amp outputs and 24-bit stereo master there. Sample selection can vary between renders.
+
+```sh
+uv run --python 3.11 /path/to/production/breakdown/render.py
+```
+
+The external instrument folder defaults to `~/Library/Caches/xponentsx`. Set `XP_INSTRUMENTS` to use another folder. Keep the samples, model weights and executables outside the repository.
+
+- `play` is a link to sfizz_render from [sfizz 1.2.3](https://github.com/sfztools/sfizz/releases/tag/1.2.3).
+- Extract [METAL-GTX](https://unreal-instruments.wixsite.com/unreal-instruments/metal-gtx) into `gtr` and [Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments/standard-bass) into `bass`. Keep their original folders and the Full and KSOP patches.
+- Use the MuldjordKit repository above as `drums`, with its DrumGizmo folder directly inside.
+- Extract [Guitar on Demand pack 01](https://guitar-on-demand.de/downloads/free_impulse_response_pack_01.zip) into `cab`. Both guitars use Marshall 1960A close mics with an additional off-axis mic on the Marshall or the V30 pair.
+- Create `amps` and run the following there in zsh with the macOS compiler tools. The [Helga B amp captures](https://github.com/pelennor2170/NAM_models/tree/944ca6718581c60cc5365586d2f378d740e181f3) model the 6505+ and 5150 signal paths.
+```zsh
+git clone https://github.com/sdatkinson/NeuralAmpModelerCore.git core
+mkdir -p build
+(
+  cd core
+  git checkout a17870c3b0dfc0a3a49dc053d6f34d6bd2e7a018
+  git submodule update --init --recursive
+  clang++ -std=c++20 -O3 -ffast-math -I. -IDependencies/eigen -IDependencies/nlohmann -IDependencies/AudioDSPTools/dsp tools/render.cpp NAM/**/*.cpp Dependencies/AudioDSPTools/dsp/wav.cpp -o ../build/render
+)
+base=https://raw.githubusercontent.com/pelennor2170/NAM_models/944ca6718581c60cc5365586d2f378d740e181f3
+curl -fLsS "$base/Helga%20B%206505%2B%20Red%20ch%20-%20MXR%20Drive%20V2.nam" -o 6505mxr.nam
+curl -fLsS "$base/Helga%20B%205150%20BlockLetter%20-%20Boosted.nam" -o 5150.nam
+```
