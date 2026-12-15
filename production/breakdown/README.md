@@ -1,6 +1,8 @@
 # xPONENTSx • breakdown
 
-Original 21-second instrumental study, separate from the EP. The first four bars push from 81 to 82 BPM. A tom run and pick scrape lead into two bars at 69 BPM and a sustained last chord. The guitars have separate picking, voicings and release times. The bass holds through some of the palm mutes.
+[Take 11](breakdown-11.flac) is a 22.8-second instrumental study, separate from the EP. The four opening bars push forward before a fill and a ride bell lead into two bars at about 66 BPM. Two rhythm guitars use separate patches, picking directions, voicings and releases. A quieter third guitar holds chords over the mutes. The bass sustains across groups of pick strokes. The kit has a separate room pass.
+
+[Volume-matched comparison](comparison.mp3) plays [take 5](breakdown.flac) first and take 11 at 0:22. Each section is set to about −10 LUFS with a fixed gain change. The separate masters keep their own levels. The score and renderer here produce take 11. The earlier version is at 43e0b3c.
 
 ## Recording credits
 
@@ -8,7 +10,7 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The renderer writes the seven MIDI parts, logs, dry tracks, amp outputs and 24-bit stereo master there. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The renderer writes the nine MIDI parts, logs, dry tracks, amp outputs and 24-bit stereo master there. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
@@ -19,7 +21,7 @@ The external instrument folder defaults to `~/Library/Caches/xponentsx`. Set `XP
 - `play` is a link to sfizz_render from [sfizz 1.2.3](https://github.com/sfztools/sfizz/releases/tag/1.2.3).
 - Extract [METAL-GTX](https://unreal-instruments.wixsite.com/unreal-instruments/metal-gtx) into `gtr` and [Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments/standard-bass) into `bass`. Keep their original folders and the Full and KSOP patches.
 - Use the MuldjordKit repository above as `drums`, with its DrumGizmo folder directly inside.
-- Extract [Guitar on Demand pack 01](https://guitar-on-demand.de/downloads/free_impulse_response_pack_01.zip) into `cab`. Both guitars use Marshall 1960A close mics with an additional off-axis mic on the Marshall or the V30 pair.
+- Extract [Guitar on Demand pack 01](https://guitar-on-demand.de/downloads/free_impulse_response_pack_01.zip) into `cab`. The left guitar blends a Marshall 1960A with a Laney Ironheart. The right uses two Marshall speakers. The overdub uses the V30 pair.
 - Create `amps` and run the following there in zsh with the macOS compiler tools. The [Helga B amp captures](https://github.com/pelennor2170/NAM_models/tree/944ca6718581c60cc5365586d2f378d740e181f3) model the 6505+ and 5150 signal paths.
 ```zsh
 git clone https://github.com/sdatkinson/NeuralAmpModelerCore.git core
