@@ -12,7 +12,6 @@ from pathlib import Path
 import numpy as np
 import pedalboard as pb
 import soundfile as sf
-from scipy import ndimage as ndi
 from scipy import signal as sg
 
 from score import DURATION, snare, tracks
@@ -122,27 +121,29 @@ def room(x, amt, size=0.27):
     return x + norm(lp(hp(wet, 155), 6800), amt * x.std())
 
 
+def compress_drum(x, level, threshold, release):
+    # Only touch the drum that made the peak.
+    y = norm(x, level)
+    return norm(comp(y, threshold, 2.9, 2.4, release), level)
+
+
 def kit():
-    k = eq(eq(eq(read("kick"), 3760, 1.55, 10), 330, 1, -6), 89, 1.6, 6.4)
-    k = norm(comp(norm(k, 0.135), -16, 4, 9, 110), 0.119)
-    # Ease back snare ghost notes before parallel compression.
-    sn = read("snare")
-    for at, msg in snare.events:
-        if msg.type == "note_on" and msg.velocity < 85:
-            start = int((at - 0.009) * R)
-            sn[start : start + 7900] *= np.interp(
-                np.arange(7900), [0, 390, 5300, 7899], [1, 0.35, 0.35, 1]
+    k = eq(eq(eq(hp(read("kick"), 36), 305, 1.2, -5), 3640, 1.25, 8.7), 83, 1.45, 3.4)
+    k = compress_drum(k, 0.113, -9, 112)
+    s = read("snare")
+    for at, m in snare.events:
+        if m.type == "note_on" and m.velocity < 85:
+            start = round((at - 0.009) * R)
+            s[start : start + 7900] *= np.interp(
+                np.arange(7900), [0, 390, 5300, 7899], [1, 0.29, 0.29, 1]
             )[:, None]
-    s = eq(eq(sn, 534, 2, -4), 5150, 1.1, 5.5)
-    s = eq(s, 202, 4, 4.35)
-    s = norm(comp(norm(s, 0.1), -21, 5, 5, 135), 0.067)
-    t = norm(eq(read("toms"), 2950, 1.2, 5), 0.028)
-    c = norm(hp(read("metal"), 570), 0.040)
-    shell = k + s + t
-    thick = norm(comp(hp(shell, 110), -32, 10, 2, 130), 0.026)
-    air = eq(hp(read("ambient"), 95), 425, 1.25, -3)
-    air = norm(comp(norm(air, 0.16), -24, 7, 4, 142), 0.034)
-    return room(shell, 0.163, 0.26) + thick * 0.57 + c + air
+    s = compress_drum(
+        eq(eq(eq(s, 525, 2, -4.5), 4950, 1.1, 5.75), 205, 4, 2.7), 0.063, -11, 142
+    )
+    t = compress_drum(eq(read("toms"), 2750, 1, 4.5), 0.027, -12, 134)
+    cym = norm(hp(read("metal"), 570), 0.041)
+    air = norm(hp(read("ambient"), 138), 0.036)
+    return room(k + s + t, 0.135, 0.26) + air + cym
 
 
 def guitars():
@@ -152,98 +153,41 @@ def guitars():
         ("right", "UL_Cap", "LL_Cap"),
     ]:
         y = read(n + "amp")
-        z = cab(y, cap) * 0.55 + cab(y, edge) * 0.45
-        z = eq(eq(hp(z, 69), 353, 1.2, -5.1), 109, 1.6, 4.3)
-        z = eq(eq(z, 825, 1, -3.9), 3210, 1.7, 2.6)
-        gs.append(norm(comp(norm(z, 0.22), -16, 2.2, 14, 73)))
+        z = cab(y, cap) * 0.62 + cab(y, edge) * 0.38
+        z = eq(eq(hp(z, 83), 345, 1.15, -3), 118, 1.8, 1.1)
+        z = eq(eq(z, 825, 1, -1.8), 3300, 1.4, 1.6)
+        gs.append(norm(z))
     g = np.stack(gs, axis=1)
-    g = g * 0.893 + g[:, ::-1] * 0.107
-    extra = cab(read("textureamp"), "2xV30")
-    extra = norm(lp(hp(extra, 115), 4400), 0.222)
-    return room(g + extra[:, None], 0.13, 0.21)
+    extra = norm(lp(hp(cab(read("textureamp"), "2xV30"), 145), 4900), 0.267)
+    g = room(g * 0.91 + g[:, ::-1] * 0.09 + extra[:, None], 0.149, 0.215)
+    return eq(eq(eq(g, 110, 1.7, 2.3), 785, 1.15, -1.9), 3430, 2, -1.3)
 
 
 def bass():
-    x = hp(tune(read("bass")[:, 0]), 31)
-    smooth = eq(lp(hp(np.tanh(x * 12 + 0.24), 52), 270), 98, 1.25, 3.5)
-    z = lp(np.tanh(hp(x, 126) * 28), 2750)
-    y = norm(smooth) + norm(eq(z, 875, 1.25, -3)) * 0.51
-    return norm(comp(y * 0.19, -19, 4, 6, 128))
-
-
-def limit(x, level=0.333):
-    # Link both channels. Blend three release times to keep the kick from pumping.
-    x = norm(x, level)
-    peak = np.max(np.abs(x), axis=1)
-    ceiling = 0.85
-    env = np.minimum(1, ceiling / np.maximum(peak, 0.001))
-    gain = np.ones_like(peak)
-    for window, f in [(720, 0.77), (2400, 0.16), (7200, 0.07)]:
-        m = ndi.minimum_filter1d(env, window, origin=window // 2 - 271)
-        m = ndi.uniform_filter1d(m, 430)
-        gain -= f * (1 - m)
-    x *= gain[:, None]
-    return x * 0.855 / np.abs(x).max()
+    x = tune(read("bass")[:, 0])
+    clean = lp(hp(x, 44), 300)
+    grit = hp(x, 175)
+    # Oversample the driven channel, keeping a separate clean low end.
+    grit = sg.resample_poly(np.tanh(sg.resample_poly(grit, 3, 1) * 22), 1, 3)
+    grit = lp(eq(grit, 750, 1.6, -3.2), 3120)
+    y = norm(eq(clean, 98, 1.25, 3)) + 0.55 * norm(grit)
+    return norm(comp(y * 0.13, -19, 3.2, 19, 180))
 
 
 def mix(g, b, d):
     t = np.arange(len(g)) / R
-    # Ride the harmonic, leave room for the bell, and lean into the half-time downbeat.
     g *= np.interp(
         t,
-        [
-            0,
-            4.97,
-            5.19,
-            5.73,
-            6.00,
-            10.71,
-            11.08,
-            11.58,
-            11.72,
-            11.918,
-            11.935,
-            12.47,
-            15.48,
-            15.73,
-            19.13,
-            19.18,
-            20.7,
-            22.78,
-        ],
-        [
-            1,
-            1,
-            1.16,
-            1.12,
-            1,
-            0.98,
-            0.80,
-            0.80,
-            0.36,
-            0.40,
-            1.12,
-            1.04,
-            1.03,
-            1.05,
-            1.02,
-            1.10,
-            0.89,
-            0.47,
-        ],
+        [0, 4.98, 5.25, 5.7, 6.02, 10.7, 11.15, 11.65, 11.85, 11.92, 19.3, 20.78, 22.8],
+        [1, 1, 1.14, 1.11, 1, 1, 0.82, 0.62, 0.67, 1.025, 1.025, 0.94, 0.54],
     )[:, None]
-    b *= np.interp(
-        t,
-        [0, 11.7, 11.93, 12.25, 15.46, 15.81, 19.13, 19.19, 19.96, 22.78],
-        [1, 1, 1.44, 1.12, 1.06, 1.18, 1.07, 1.23, 1, 0.45],
-    )
-    x = g * 0.205 + b[:, None] * 0.127 + d * 1.07
-    x = eq(eq(x, 356, 1.6, -2.65), 93, 1.7, 1.6)
-    x = comp(hp(x, 31), -13, 2, 25, 119)
-    x[:8600] = 0
-    x[8600:11200] *= np.linspace(0, 1, 2600)[:, None]
+    x = g * 0.1994 + b[:, None] * 0.13054 + d * 1.029
+    x = hp(eq(x, 335, 1.6, -1.8), 34)
+    x[:8200] = 0
+    x[8200:11100] *= np.linspace(0, 1, 2900)[:, None]
     x[-64600:] *= np.cos(np.linspace(0, np.pi / 2, 64600))[:, None] ** 2
-    return limit(x)
+    # A single gain for the entire take preserves the dynamics between hits.
+    return x * 0.86 / abs(x).max()
 
 
 if __name__ == "__main__":
@@ -258,4 +202,4 @@ if __name__ == "__main__":
             )
         )
 
-    sf.write("breakdown-11.wav", mix(guitars(), bass(), kit()), R, subtype="PCM_24")
+    sf.write("breakdown-14.wav", mix(guitars(), bass(), kit()), R, subtype="PCM_24")

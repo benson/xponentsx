@@ -1,8 +1,10 @@
 # xPONENTSx • breakdown
 
-[Take 11](breakdown-11.flac) is a 22.8-second instrumental study, separate from the EP. The four opening bars push forward before a fill and a ride bell lead into two bars at about 66 BPM. Two rhythm guitars use separate patches, picking directions, voicings and releases. A quieter third guitar holds chords over the mutes. The bass sustains across groups of pick strokes. The kit has a separate room pass.
+[Take 14](breakdown-14.flac) is a 22.8-second instrumental study, separate from the EP. The four opening bars push forward before a fill and a ride bell lead into two bars at about 66 BPM. Two rhythm guitars use separate patches, picking directions, voicings and releases. A quieter third guitar holds chords over the mutes. The bass sustains across groups of pick strokes. The kit has a separate room pass.
 
-[Volume-matched comparison](comparison.mp3) plays [take 5](breakdown.flac) first and take 11 at 0:22. Each section is set to about −10 LUFS with a fixed gain change. The separate masters keep their own levels. The score and renderer here produce take 11. The earlier version is at 43e0b3c.
+[Matched comparison](comparison-11-14.mp3) plays [take 11](breakdown-11.flac) first and take 14 at 0:24. Both measure −15.1 LUFS. Take 14 keeps the same riff and timing, releases each bass note before the next attack and uses fixed output gain. The kick, snare, toms and bass have individual dynamics processing.
+
+The score and renderer produce take 14. The earlier versions are at 22a24d2 for take 11 and 43e0b3c for [take 5](breakdown.flac). The [first comparison](comparison.mp3) switches from take 5 to take 11 at 0:22.
 
 ## Recording credits
 

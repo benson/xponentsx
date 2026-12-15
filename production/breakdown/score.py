@@ -81,6 +81,7 @@ def groove(pos):
 
 
 parts = [Part(k) for k in ("left", "right", "bass")]
+bass_part = parts[2]
 kick = Part("kick")
 snare = Part("snare")
 metal = Part("metal")
@@ -331,7 +332,8 @@ for j, p in enumerate(parts):
         )
 
 
-# Release a repeated note just before the string is picked again.
+# Each bass release cuts all active bass voices, including a newly picked note.
+# The guitars can overlap different pitches, but must release repeated notes.
 for p in parts:
     next_on = {}
     for i in range(len(p.events) - 2, -1, -1):
@@ -339,9 +341,10 @@ for p in parts:
         if msg.type != "note_on" or msg.note < 30:
             continue
         off, release = p.events[i + 1]
-        if msg.note in next_on:
-            p.events[i + 1] = (min(off, next_on[msg.note] - 0.008), release)
-        next_on[msg.note] = t
+        voice = 0 if p is bass_part else msg.note
+        if voice in next_on:
+            p.events[i + 1] = (min(off, next_on[voice] - 0.008), release)
+        next_on[voice] = t
 
 
 ambient = Part("ambient")
