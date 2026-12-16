@@ -18,7 +18,7 @@ import soundfile as sf
 from scipy import signal as sg
 from scipy.ndimage import uniform_filter1d
 
-from score import DURATION, bass_part, ghost, kick, parts, snare, times, tracks
+from score import DURATION, bass_part, ghost, kick, metal, parts, snare, times, tracks
 
 lib = Path(
     os.environ.get("XP_INSTRUMENTS", Path.home() / "Library/Caches/xponentsx")
@@ -150,7 +150,7 @@ def drive(x, knee):
     return sg.resample_poly(y, 1, 2, axis=0)[: len(x)]
 
 
-def shells(snare_speed=0.859, kick_speed=0.858):
+def shells(snare_speed=0.963, kick_speed=0.858):
     # Read each strike across the same set of mics. Overlap full decays,
     # including grace notes and the ringing snare under the next kick.
 
@@ -209,7 +209,9 @@ def shells(snare_speed=0.859, kick_speed=0.858):
         raw = take(piece, index)
         i = round(at * R)
         length = min(len(raw), len(output) - i)
-        output[i : i + length, col : col + 3] += raw[:length] * (v / 124) ** 1.55
+        output[i : i + length, col : col + 3] += raw[:length] * (v / 124) ** (
+            1.55 if piece == "Snare" else 1.14
+        )
     return output[:, 0:1], output[:, 1:3], output[:, 3:4], output[:, 4:6]
 
 
@@ -245,14 +247,74 @@ def kick_tail(close):
     return norm(out)
 
 
+def cymbals():
+    # Each pair of overheads and distant mics follows the same strike.
+    # Rotate within a dynamic range, including softer return strokes.
+    root = lib / "drums/DrumGizmo/MuldjordKit/Samples"
+    voices = {
+        49: ("CrashL", [9, 7, 8], 1.00),
+        57: ("CrashR", [9, 10, 8], 1.04),
+        52: ("China", [10, 6, 8, 5, 9, 7], 1.18),
+        46: ("HihatOpen", [16, 18, 15, 17, 14, 13], 0.87),
+        42: ("HihatClosed", [21, 20], 0.76),
+        51: ("RideR", [7, 6, 9, 5, 8], 0.84),
+        53: ("RideRBell", [8, 7], 0.86),
+    }
+    events = sorted(
+        (round(t * R), m.note, m.velocity)
+        for t, m in metal.events
+        if m.type == "note_on"
+    )
+    bus = np.zeros((round(DURATION * R), 4), dtype="f")
+    counts = dict.fromkeys(voices, 0)
+
+    @lru_cache(maxsize=24)
+    def strike(name, index):
+        def mic(m):
+            return sf.read(root / name / f"{index}-{name}-{m}.flac", dtype="float32")[0]
+
+        pair = np.stack([mic(m) for m in ("OHL", "OHR", "AmbL", "AmbR")], axis=1)
+        if name.startswith(("Hihat", "Ride")):
+            spot = mic("Hihat" if name.startswith("Hihat") else "RideR")
+            pair[:, :2] += norm(spot, pair[:, :2].std() * 0.6)[:, None]
+        pair = sg.resample_poly(pair, 160, 135 if name == "China" else 147, axis=0)
+        pair /= pair[:7680, :2].std()
+        # Let the ring come forward behind each cymbal attack.
+        t = np.arange(len(pair)) / R
+        rise = 6.3 if name == "China" else 2.9 if name.startswith("Crash") else 1.5
+        pair *= 10 ** (
+            np.interp(
+                t, [0, 0.045, 0.19, 0.36, 0.68, 1.1], [0, 0, rise * 0.55, rise, rise, 0]
+            )[:, None]
+            / 20
+        )
+        return pair
+
+    for i, (start, n, v) in enumerate(events):
+        name, choices, level = voices[n]
+        index = choices[counts[n] % len(choices)]
+        counts[n] += 1
+        x = strike(name, index) * (level * (v / 124) ** 1.72)
+        if n == 46:
+            # The foot closes both hats, cutting off all previous open hits.
+            stop = next(
+                (t - start for t, key, _ in events[i + 1 :] if key == 42), len(x)
+            )
+            if stop < len(x):
+                x[stop:] *= np.exp(-np.arange(len(x) - stop) / 820)[:, None]
+        length = min(len(x), len(bus) - start)
+        bus[start : start + length] += x[:length]
+    return bus[:, :2], bus[:, 2:]
+
+
 def kit():
     s, sr, k, kr = shells()
     # Keep the beater and shell separate so the first low half-cycle
     # doesn't trigger compression on the beater attack.
     click = hp(k, 1250)
-    click = norm(comp(norm(eq(click, 3470, 1.4, 4.2), 0.065), -16, 4, 0.94, 62), 0.037)
+    click = norm(comp(norm(eq(click, 3470, 1.4, 4.2), 0.065), -16, 4, 0.94, 62), 0.044)
     body = lp(eq(eq(hp(k, 43), 320, 1.28, -7.4), 69, 3.35, 8.9), 1350)
-    body = norm(comp(norm(eq(body, 113, 1.8, 4.1), 0.14), -16, 3.5, 9, 93), 0.223)
+    body = norm(comp(norm(eq(body, 113, 1.8, 1.8), 0.14), -16, 3.5, 9, 93), 0.218)
     # Saturate the shell independently, leaving the beater clear.
     punch = sg.resample_poly(
         np.tanh(3.7 * sg.resample_poly(body, 3, 1, axis=0)), 1, 3, axis=0
@@ -261,22 +323,25 @@ def kit():
     # Accentuate the downbeats without turning every heel stroke up.
     strength = accents(kick, [0, 0.006, 0.041, 0.098, 0.148], [0, 1, 1, 0.25, 0], 0.004)
     k *= 0.73 + 0.39 * strength[:, None]
-    k += kick_tail(k) * 0.093
-    s = eq(eq(eq(hp(s, 105), 525, 1.3, -6), 4150, 1, 7.9), 186, 2.0, 5.6)
-    s = drive(norm(comp(norm(s, 0.081), -15, 3.1, 9, 117), 0.119), 0.63)
+    k += kick_tail(k) * 0.081
+    s = eq(eq(eq(hp(s, 105), 525, 1.3, -6), 4590, 0.83, 10.5), 205, 2.0, 4.7)
+    s = drive(norm(comp(norm(s, 0.081), -15, 3.1, 9, 117), 0.129), 0.73)
     sr = eq(hp(sr, 148), 720, 0.85, -4)
-    sr = norm(comp(norm(sr, 0.105), -21, 5, 5, 112), 0.063)
+    sr = norm(comp(norm(sr, 0.105), -21, 5, 5, 112), 0.043)
     kr = norm(comp(norm(hp(kr, 65), 0.1), -17, 3.8, 9, 114), 0.036)
-    t = compress_drum(eq(read("toms")[: len(s)], 2750, 1, 3.6), 0.052, -12, 112)
+    t = compress_drum(eq(read("toms")[: len(s)], 2750, 1, 3.6), 0.06, -12, 112)
     end = round(times[-1] * R)
     t[end - 2400 : end - 480] *= np.linspace(1, 0.63, 1920)[:, None]
     t[end - 480 :] *= 0.63
-    cym = norm(hp(read("metal")[: len(s)], 540), 0.049)
-    air = norm(hp(read("ambient")[: len(s)], 205), 0.030)
+    overheads, distant = cymbals()
+    cym = eq(hp(overheads, 585), 8250, 0.84, 5.3)
+    cym = norm(comp(norm(cym, 0.082), -19, 2.8, 10, 138), 0.092)
+    air = norm(hp(distant, 415), 0.030)
+    cym = cym * 0.78 + cym.mean(axis=1, keepdims=True) * 0.22
     shell = k + s + t
     crushed = comp(lp(hp(sr + kr + shell * 0.48, 93), 6400), -32, 10, 5, 125)
     crushed = drive(norm(crushed, 0.113), 0.29)
-    return room(shell, 0.115, 0.33) + sr + kr + air + cym + norm(crushed, 0.063)
+    return room(shell, 0.048, 0.33) + sr + kr + air + cym + norm(crushed, 0.055)
 
 
 def guitars(looser=False, *, prefix=None, texture="textureamp"):

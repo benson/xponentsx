@@ -50,7 +50,12 @@ class Part:
 
 
 rng = random.Random(22007)
+# The original 149 drum hits each took two draws before the string parts.
+# Keep the players independent when moving or adding drum hits.
+for _ in range(298):
+    rng.random()
 vary = rng.uniform
+drum_vary = random.Random(4053).uniform
 
 # Quarter notes stay at 80 bpm. Move the whole group through pickups and
 # let the beat settle back when the snare moves to beat three.
@@ -113,11 +118,8 @@ snare = Part("snare")
 metal = Part("metal")
 toms = Part("toms")
 ghost = Part("ghost")
-for drums in [metal, toms]:
-    drums.cc(0.005, 42, 8)
-    drums.cc(0.005, 45, 29)
-    drums.cc(0.005, 44, 60)
-    drums.cc(0.005, 46, 0)
+for cc, value in [(42, 8), (45, 29), (44, 60), (46, 0)]:
+    toms.cc(0.005, cc, value)
 
 
 for j, p in enumerate(parts):
@@ -141,7 +143,10 @@ def hit(pos, note, vel=120, lag=0):
         else metal
     )
     drums.note(
-        groove(pos) + vary(-0.004, 0.004) + lag / 1000, 0.062, note, vel + vary(-3, 3)
+        groove(pos) + drum_vary(-0.0025, 0.0025) + lag / 1000,
+        0.062,
+        note,
+        vel + drum_vary(-2, 2),
     )
 
 
@@ -152,44 +157,58 @@ feet = [
     [(0,126),(2,105),(6,112),(7,86),(8,123),(11,102),(14,117)],
     [(0,125),(3,100),(6,115),(8,121),(10,96),(14,114),(15,89)],
     [(0,126),(2,117),(5,96),(6,110),(8,125),(14,117),(15,91)],
-    [(0,126),(1,93),(2,112),(8,126),(14,107),(15,110)],
+    [(0,126),(1,93),(2,112),(6,118),(7,91),(8,126),(14,107),(15,110)],
     [(0,127),(1,100),(2,116),(4,123),(6,118),(10,123),(12,115),(14,105)],
     [(0,127),(5,98),(6,126),(10,119),(11,96),(12,123)],
     [(0,127),(1,97),(2,115),(6,124),(7,93),(10,127),(12,124),(13,89),(14,124)],
     [(0,126),(2,107),(4,125),(6,115),(12,123),(13,99),(15,114)],
 ]
+# Lead the doubles into the beat. The main foot takes isolated pickups.
 for bar, pattern in enumerate(feet):
     for step, strength in pattern:
-        hit(16*bar+step,35 if step%2 else 36,strength,-3 if step%2 else 0)
+        pos = 16 * bar + step
+        left = step % 2 and pos not in (11, 19)
+        push = (-7 if left else -4) if pos in (6,7,37,38,46,47,54,55,62,63,102,103,125,127) else 0
+        drag = 6 if pos in (2,11,26,50,66,76,85,92,98,109,114) else 0
+        hit(pos,35 if left else 36,strength,push+drag)
 
-# Sparse metal leaves the backbeat and the reply on the bass exposed.
+# The hats open through the first answer. Stay on the same ride during
+# the repeat, then play the edge of the china across the halftime bars.
 cymbals=[
- [(0,49,125),(2,46,77),(4,46,114),(6,46,83),(8,57,121),(10,46,85),(12,46,120),(14,42,84)],
- [(0,57,127),(2,46,94),(4,46,121),(6,42,92),(8,51,80),(12,49,117)],
- [(0,57,125),(2,51,85),(4,53,115),(6,51,80),(8,53,112),(10,51,78),(12,53,122),(14,51,71)],
- [(0,49,125),(4,42,94),(8,52,124)],
- [(0,57,125),(4,52,118),(8,52,127),(10,51,87),(12,52,119)],
- [(0,49,127),(4,53,106),(6,52,125),(8,42,84),(12,57,122),(14,46,85)],
- [(0,57,126),(4,52,119),(8,52,126),(12,52,124),(14,51,91)],
- [(0,49,125),(2,51,87),(4,53,125),(6,52,124)],
+ [(0,49,125,-4),(2,46,89,9),(4,46,116,3),(6,46,90,-5),
+  (8,57,121,1),(10,46,99,11),(12,46,120,5),(14,42,96,-9)],
+ [(0,49,122,-8),(2,46,91,3),(4,46,119,6),(6,46,87,1),
+  (8,46,114,-3),(10,46,92,10),(12,57,119,2)],
+ [(0,57,125,3),(2,51,90,10),(4,53,117,1),(6,51,88,-4),
+  (8,51,111,-6),(10,51,83,9),(12,53,124,-1),(14,51,84,-6)],
+ [(0,49,125,-6),(4,46,116,8),(6,42,81,-7),(8,52,126,1)],
+ [(0,57,126,1),(4,52,108,9),(6,52,98,-4),(8,52,125,6),(12,52,112,-3)],
+ [(0,52,118,-5),(4,52,103,7),(8,52,124,10),(12,49,123,0)],
+ [(0,57,127,2),(4,52,114,5),(8,52,126,3),(10,52,96,11),(12,52,109,-7)],
+ [(0,52,125,-6),(4,52,113,5),(6,49,125,-2)],
 ]
 for bar,pattern in enumerate(cymbals):
-    for step,n,v in pattern:
-        hit(bar*16+step,n,v,-4 if step%4==0 else 7)
+    for step,n,v,lag in pattern:
+        hit(bar*16+step,n,v,lag)
 
 for pos,strength,lag in [
- (4,124,13),(12,119,11),(20,126,15),(28,123,7),(36,120,11),(44,125,9),
- (52,123,14),(72,126,18),(88,126,19),(104,123,14),(120,127,12)]:
+ (4,126,9),(12,116,17),(20,125,12),(28,119,1),(36,122,6),(44,126,3),
+ (52,119,12),(72,127,16),(88,123,22),(104,126,10),(120,127,7)]:
     hit(pos,38,strength,lag)
-for pos,v in [(3,55),(11,67),(13,51),(21,60),(26.9,69),(35,57),(39,58),(45,69),(51,57),(69,59),(77,53),(87.45,67),(101,67),(119.89,79)]:
-    hit(pos,38,v)
-for step,n,v in [
- (29,38,83),(30,47,119),(30.5,45,110),(31,41,124),
- (56,38,121),(62,38,121),(62.5,38,88),(63,41,122),
- (78,45,105),(79,41,116),(95,38,70),(95.5,38,97),
- (122,38,109),(123,38,86),(124,48,119),(124.5,47,101),
- (125,45,120),(126,41,126),(127,38,121),(END,49,127),(END,36,127),(END,41,114)]:
-    hit(step,n,v)
+for pos,v,lag in [(11,57,5),(21,48,-5),(26.9,67,6),(35,61,2),
+                  (39,48,-3),(45,59,-4),(87.5,58,11),(119.89,79,-3)]:
+    hit(pos,38,v,lag)
+
+# Alternate hands down the toms, accelerating into the crash. Leave the
+# first half of the bass reply clear, then lead back in with a drag.
+for step,n,v,lag in [
+ (29,38,81,8),(30,47,122,5),(30.5,45,102,3),(31,41,124,-5),
+ (56,38,126,5),(62,38,118,-2),(62.5,38,91,-4),(63,41,122,-8),
+ (78,45,107,9),(79,41,118,2),(94,38,116,12),(94.5,38,74,11),(95,38,90,5),(95.5,38,111,-2),
+ (122,38,117,11),(123,38,91,6),(124,48,119,1),(124.5,47,108,-2),
+ (125,45,123,-6),(126,41,126,-10),(127,38,124,-7),
+ (END,49,127,1),(END,36,127,-2),(END,41,114,5)]:
+    hit(step,n,v,lag)
 # fmt: on
 
 
@@ -365,14 +384,6 @@ for p in parts:
         next_on[voice] = t
 
 
-ambient = Part("ambient")
-for cc, value in [(42, 0), (43, 0), (44, 0), (45, 76), (46, 0)]:
-    ambient.cc(0.005, cc, value)
-for track in [toms, metal]:
-    ambient.events.extend(
-        (t, msg) for t, msg in track.events if msg.type in ("note_on", "note_off")
-    )
-
 overdub = Part("texture")
 overdub.cc(0.01, 25, 94)
 overdub.cc(0.01, 30, 40)
@@ -406,4 +417,4 @@ wash(80, 83.9, 17, [35, 42], 125)
 wash(92, 95.96, 17, [38, 44], 116)
 wash(END, END + 29.4, 17, [35, 42, 47], 124)
 
-tracks = parts + [metal, toms, ambient, overdub]
+tracks = parts + [toms, overdub]

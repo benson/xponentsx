@@ -1,5 +1,30 @@
 # xPONENTSx • breakdown
 
+[Take 31](breakdown-31.mp3) revises the drum performance and the microphone blend. [Lossless mix](breakdown-31.flac) · [Drums alone](kit-31.mp3)
+
+[Drum comparison](drums-30-31.mp3) and [full mix comparison](comparison-30-31.mp3) switch from take 30 to 31 at 0:15. Each half plays 0:09.18–0:24.18. The drum halves measure −17 LUFS each and the full mixes −15 LUFS each. The drum solos come directly from the kit, through the same mix processing with the other instruments muted.
+
+### Drum phrasing and cymbal decay
+
+I auditioned four versions. The final one leaves the opening backbeat clear, changes how the hands lead into fills, and gives isolated kick pickups to the main foot. The hats close over the earlier open strikes. The ride takes over on the repeat, and the china carries most of the halftime pulse. Each cymbal hit uses matching overhead and room recordings. I raised the snare tuning, reduced the artificial room sound and brought the cymbal decays up. The guitar and bass notes are unchanged. The bass still dips briefly under each kick, including the new pickups.
+
+I separated drums with six-source Demucs on the first 24 seconds of both mixes and 16 seconds from the first track listed for each band in the take 24 table. The following values measure the median change in high-frequency level between 0–50 ms and 250–300 ms after a peak.
+
+| Passage | Change |
+| --- | ---: |
+| xWeaponx · People Like You 1:15 | −4.1 dB |
+| Final Resting Place · Chaos Collected 3:00 | −3.0 dB |
+| Division of Mind · Death At Work (All Null) 1:59 | −2.9 dB |
+| Sin Against Sin · BEHEADING 2:19 | −1.3 dB |
+| Discontent · Conditioned For Terror 0:01 | +0.2 dB |
+| Crush Your Soul · Crush 0:34 | −6.5 dB |
+| Take 30 | −11.6 dB |
+| Take 31 | −4.8 dB |
+
+I measured stereo power in 10 ms frames after a 6.2 kHz high-pass filter at 48 kHz. Peaks had at least 6 dB prominence and 320 ms spacing, above the 82nd percentile, with 450 ms left to measure. I averaged frame levels in dB in each window. This describes how the top end fills the spaces between accents. Other strikes, tempo, bleed and separation artifacts all affect the result. No reference audio was used in the performance.
+
+### Previous take
+
 [Take 30](breakdown-30.mp3) pulls the bass back and adds more distortion to its sustained notes. [Lossless mix](breakdown-30.flac) · [Bass and drums](rhythm-30.mp3)
 
 [Matched comparison](comparison-29-30.mp3) plays 0:09.18–0:24.18 of take 29, then take 30 at 0:15. Both halves measure −15 LUFS after MP3 encoding.
@@ -183,13 +208,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders cymbals, toms, their room microphones, bass and sustained guitar. For older source versions use dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders toms, bass and sustained guitar. For older source versions use 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, kick and snare microphones, guitar and rhythm section bounces and 24-bit master for take 30. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, kick, snare and cymbal microphones, guitar, drum and rhythm section bounces and 24-bit master for take 31. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py
