@@ -2,9 +2,9 @@
 
 [Take 37](breakdown-37.mp3) · [Lossless](breakdown-37.flac) · [Guitars](guitars-37.mp3) · [Drums](kit-37.mp3) · [Bass](bass-37.mp3) · [Bass and drums](rhythm-section-37.mp3)
 
-[Blind comparison](blind-36-37.mp3) · [Answer key](blind-key-37.txt) · [Ordered comparison](comparison-36-37.mp3)
+[Before · Take 36](matched-36.mp3) · [After · Take 37](matched-37.mp3)
 
-The blind reel has three pairs starting at 0:00, 0:14 and 0:28. Each pair repeats the same seven seconds with the two takes shuffled independently. All six clips measure −16 LUFS. The ordered comparison plays take 36 then take 37 at 0:15. Each half uses 0:04.92–0:12.42 and 0:16.95–0:24.45 at −15 LUFS. The full take is louder than 36, so use the comparisons to judge punch.
+Both comparison files play the full 31.35 seconds from the same starting point at −15 LUFS. Use the same timestamp in either player to compare a passage.
 
 ### Performance and sound
 
