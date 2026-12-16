@@ -1,5 +1,15 @@
 # xPONENTSx • breakdown
 
+[Take 30](breakdown-30.mp3) pulls the bass back and adds more distortion to its sustained notes. [Lossless mix](breakdown-30.flac) · [Bass and drums](rhythm-30.mp3)
+
+[Matched comparison](comparison-29-30.mp3) plays 0:09.18–0:24.18 of take 29, then take 30 at 0:15. Both halves measure −15 LUFS after MP3 encoding.
+
+### Bass tone
+
+I lowered the bass by 3.4 dB and cut back the clean pick attack. I tried a level change alone, fuzz and two amp captures. The final blend runs the mids through a 6505+ capture and an Eminence Legend cabinet impulse alongside a separate saturated signal. The dry string controls how quickly the amp fades into the rests. The guitar and drum parts and their processing are unchanged.
+
+### Previous take
+
 [Take 29](breakdown-29.mp3) keeps the groove and guitar parts from take 28. [Lossless mix](breakdown-29.flac) · [Bass and drums](rhythm-29.mp3)
 
 [Matched comparison](comparison-28-29.mp3) switches to take 29 at 0:15. Both halves play 0:09.18–0:24.18 and measure −15 LUFS after encoding.
@@ -173,13 +183,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders cymbals, toms, their room microphones, bass and sustained guitar. For older source versions use f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders cymbals, toms, their room microphones, bass and sustained guitar. For older source versions use dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, kick and snare microphones, guitar and rhythm section bounces and 24-bit master for take 29. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, kick and snare microphones, guitar and rhythm section bounces and 24-bit master for take 30. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py
@@ -190,7 +200,7 @@ The external instrument folder defaults to `~/Library/Caches/xponentsx`. Set `XP
 - `play` is a link to sfizz_render from [sfizz 1.2.3](https://github.com/sfztools/sfizz/releases/tag/1.2.3).
 - Extract [METAL-GTX](https://unreal-instruments.wixsite.com/unreal-instruments/metal-gtx) into `gtr` and [Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments/standard-bass) into `bass`. Keep their original folders and the Full and KSOP patches.
 - Use the MuldjordKit repository above as `drums`, with its DrumGizmo folder directly inside.
-- Extract [Guitar on Demand pack 01](https://guitar-on-demand.de/downloads/free_impulse_response_pack_01.zip) into `cab`. The rhythm guitars use the upper left and upper right speaker captures of a Marshall 1960A. The overdub uses the V30 pair.
+- Extract [Guitar on Demand pack 01](https://guitar-on-demand.de/downloads/free_impulse_response_pack_01.zip) into `cab`. The rhythm guitars use the upper left and upper right speaker captures of a Marshall 1960A. The overdub uses the V30 pair. The bass uses the Eminence Legend v12.
 - Create `amps` and run the following there in zsh with the macOS compiler tools. The [Helga B amp captures](https://github.com/pelennor2170/NAM_models/tree/944ca6718581c60cc5365586d2f378d740e181f3) model the 6505+ and 5150 signal paths.
 ```zsh
 git clone https://github.com/sdatkinson/NeuralAmpModelerCore.git core

@@ -16,6 +16,7 @@ import numpy as np
 import pedalboard as pb
 import soundfile as sf
 from scipy import signal as sg
+from scipy.ndimage import uniform_filter1d
 
 from score import DURATION, bass_part, ghost, kick, parts, snare, times, tracks
 
@@ -387,12 +388,23 @@ def bass():
         np.tanh(sg.resample_poly(body, 3, 1) * 1.45 + 0.29) - np.tanh(0.29), 1, 3
     )
     weight = norm(lp(hp(weight, 135), 750))
-    # Bring out the low mids so the bass carries on smaller speakers.
-    pre = eq(hp(x, 115), 980, 1.15, 3.2)
+    # Drive the mids hard, keeping the low end on the separate body path.
+    pre = eq(lp(hp(x, 75), 4000), 770, 1.15, 4)
     grit = sg.resample_poly(
-        np.tanh(sg.resample_poly(pre, 3, 1) * 42 + 0.16) - np.tanh(0.16), 1, 3
+        np.tanh(sg.resample_poly(pre, 3, 1) * 136 + 0.22) - np.tanh(0.22), 1, 3
     )
-    grit = eq(lp(hp(grit, 170), 3300), 690, 1.3, -2.5)
+    grit = norm(eq(lp(hp(grit, 165), 2300), 770, 1, 2.5))
+    amplify("grind", "6505mxr", 1, pre, R)
+    stack = lp(hp(cab(read("grindamp"), "Eminence"), 200), 2960)
+    stack = eq(eq(stack, 2470, 1.1, -4), 860, 1.25, 3.7)
+    # Follow the dry string through the rests so the amp doesn't lift hiss.
+    env = np.sqrt(uniform_filter1d(x.astype(float) ** 2, round(R * 0.0625)).clip(0))
+    stack = norm(
+        stack
+        * np.interp(
+            env, [0, 0.0015, 0.009, 0.026, 0.1, 0.24], [0, 0.07, 0.39, 0.8, 1, 1.07]
+        )
+    )
     pick = hp(x, 1030)
     pick = norm(comp(norm(pick, 0.068), -22, 3.4, 9, 88))
     accent = accents(
@@ -405,8 +417,8 @@ def bass():
         [1, 0.66, 0.66, 1, 1, 0.75, 0.75, 1],
     )
     return norm(
-        (body + 0.392 * weight + edge * (0.638 * norm(grit) + 0.112 * pick))
-        * (1 + 0.25 * accent)
+        (body + 0.22 * weight + 0.51 * grit + 0.424 * stack + 0.052 * pick * edge)
+        * (1 + 0.17 * accent)
     )
 
 
@@ -469,7 +481,7 @@ def mix(g, b, d, *, knee=1.23):
         ]
     )
     b = b + hp(b, 520) * 0.62 * (bass_ride[:, 0] - 1)
-    x = g * strings * 0.205 + b[:, None] * 0.251 * bass_ride + d[: len(g)] * drums
+    x = g * strings * 0.205 + b[:, None] * 0.17 * bass_ride + d[: len(g)] * drums
     x = hp(eq(x, 340, 1.6, -1.4), 33)
     x = room(x, 0.098, 0.38)
     x[:8200] = 0
