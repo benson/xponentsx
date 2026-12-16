@@ -1,5 +1,32 @@
 # xPONENTSx • breakdown
 
+[Take 34](breakdown-34.mp3) keeps the eight bars, pitches, beat and 31.35-second length of take 33. [Lossless mix](breakdown-34.flac) · [Kit](kit-34.mp3) · [Guitars](guitars-34.mp3) · [Bass](bass-34.mp3)
+
+[Matched comparison](comparison-33-34.mp3) switches at 0:15. Both halves play 0:04.90–0:12.40 and 0:16.94–0:24.44, each at −15 LUFS after MP3 encoding.
+
+### Instrument checks
+
+[The listening pack](instruments-34.zip) contains 45 MP3s. The first three folders use the study's timeline. Each clip has its own listening level, so the clips won't sum back to the master.
+
+| Folder | Contents |
+| --- | --- |
+| 01 Players | Lead, rhythm and overdub after their cabinets, plus the amplified bass |
+| 02 Kit | 13 voices plus the shared room and parallel compression return |
+| 03 Direct strings | Three active strings per guitar part before the amp, plus the low bass string |
+| 04 String tests | One short amplified exercise per string, including the strings silent in the study |
+
+[Drum check](drum-check-34.mp3) gives each voice two seconds in this order — kick, snare, toms 1–4, closed hat, open hat, ride bow, ride bell, left crash, right crash, china. [Lead](lead-strings-34.mp3) and [rhythm](rhythm-strings-34.mp3) give each string one three-second bar from low to high. [Bass](bass-strings-34.mp3) gives each string 3.95 seconds in the same order. These exercises stay outside the breakdown.
+
+### Performance
+
+I compared three kit blends, four guitar passes and five bass versions. I listened to approximate guitar, drum and bass parts separated with six-source Demucs from the same six 20-second passages used in take 32. Separation leaves bleed and cannot identify individual strings. No reference audio enters the renders.
+
+- All 146 drum strokes keep their placements and velocities. Each tom now uses matching direct, overhead and room mics from the same hit. Lighter cymbal returns keep some of the recorded level variation. The hats tighten as the foot closes them. The kick and snare solos match take 33 within 24-bit rounding. The 14 floating-point stems sum to the new kit within 0.000001.
+- The right guitar carries the higher answers, pinches and bends. I assigned it A–D–G–C–E–A so the bent note of the tritone is fretted. The left guitar and quiet overdub use A–E–A–D–F♯–B. A pitch-indexed library supplies the recordings, so these are modeled fingerings. The two main guitars have 191 note attacks across 92 strokes. I varied string pressure, contact and release, moved the opening lift to a staggered hammer-on, and let the upper string bend independently. The strings feed one amp per player. The upper three strings are silent in the score. The added string checks use the same pitch and pick paths and a single cabinet for each player.
+- The 53 bass notes stay on the lowest string of a five-string bass, tuned to approximately A–D–G–C–F. The file labels B, E, A, D and G follow the sample library before the common tuning shift. The new renderer uses the low-register pick recordings, allows downstrokes and upstrokes to decay into their releases, and hands both slides to recorded glissandos. Two missing low fret samples use neighboring pitches. The bass fader and the brief dip under the kick are unchanged.
+
+### Previous take
+
 [Take 33](breakdown-33.mp3) gives the snare a higher tuning and a different recorded stroke for each hit. [Lossless mix](breakdown-33.flac) · [Snare alone](snare-33.mp3) · [Drums](kit-33.mp3)
 
 [Snare comparison](snares-32-33.mp3) and [full mix comparison](comparison-32-33.mp3) switch from take 32 to 33 at 0:15. Each half plays 0:00.74–0:08.24 and 0:16.26–0:23.76. The snare comparison uses the snare microphones before the shared drum processing. The halves measure within 0.1 LU of each other after MP3 encoding.
@@ -236,16 +263,17 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders toms, bass and sustained guitar. For older source versions use b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the sustained guitar one string at a time. For older source versions use 3fbc897 for take 33, b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, kick, snare and cymbal microphones, guitar, kick, snare, drum and rhythm section bounces and 24-bit master for take 33. Keep palm.py next to timing.py and preserve the original sample folder structure.
+In the same directory, render the full band and then the listening parts. Keep all seven Python files together in the source directory. The drums folder holds full-level float tracks for mixing. Lower the gain before listening to those individually.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py
+uv run --python 3.11 /path/to/production/breakdown/auditions.py
 ```
 
 The external instrument folder defaults to `~/Library/Caches/xponentsx`. Set `XP_INSTRUMENTS` to use another folder. Keep the samples, model weights and executables outside the repository.

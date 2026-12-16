@@ -14,12 +14,12 @@ root = next(r.lib.glob("gtr/*/Samples"))
 
 
 @lru_cache(maxsize=96)
-def recording(kind, note, take, side):
+def recording(kind, note, take, side, *, full=False):
     name = ("c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b")[
         note % 12
     ] + str(note // 12 - 1)
     file = root / kind / f"{name}_{kind}{take}.flac"
-    x, s = sf.read(file, dtype="float32", frames=54000, always_2d=True)
+    x, s = sf.read(file, dtype="float32", frames=-1 if full else 88200, always_2d=True)
     y = sg.resample_poly(x[:, side], R, s)
     noise = np.abs(r.hp(y[:4800], 1900))
     a = np.argmax(noise > 0.20 * noise.max())
@@ -56,7 +56,7 @@ def palm(j, index, pos, art, notes, t, deck):
     def pick(patch, n, take, delta=0):
         wave, at = recording(patch, n, take, j)
         loc = at + (phase - delta * R * speed) * 2 ** ((35 - n) / 12)
-        return np.interp(loc, np.arange(len(wave)), wave, left=0)
+        return np.interp(loc, np.arange(len(wave)), wave, left=0, right=0)
 
     y = pick(kind, source, take) * (0.127 + 0.076 * force)
     # Change the contact point across a phrase. A little free string through
@@ -101,13 +101,24 @@ def palm(j, index, pos, art, notes, t, deck):
     if art == 21:
         y *= np.exp(-np.maximum(0, t - 0.049) * 2.9)
 
+    voices = np.zeros((len(t), len(notes)))
+    voices[:, 0] = y
     if len(notes) > 1:
         fifth, at = recording("Mute_Down", 42, (index + j) % 3 + 1, j)
-        u = phase - (notes[1][0] - notes[0][0]) * R * speed
-        y += np.interp(at + u, np.arange(len(fifth)), fifth, left=0) * (
-            0.16 if strong else 0.095
+        # The fifth has its own pick pressure and the palm lands later.
+        delay = notes[1][0] - notes[0][0] + (index % 3 - 1) * 0.0012
+        u = np.cumsum(
+            11
+            / 12
+            * 2 ** ((tuning - 0.024 + 0.11 * np.exp(-np.maximum(t, 0) / 0.038)) / 12)
+        )
+        u -= u[np.argmin(abs(t - delay))]
+        voices[:, 1] = (
+            np.interp(at + u, np.arange(len(fifth)), fifth, left=0, right=0)
+            * (0.16 if strong else 0.095)
+            * np.exp(-np.maximum(t - 0.079, 0) * 2.1)
         )
     # Scrape precedes the body, then the palm settles.
-    y = r.eq(r.hp(y, 85), 1700, 0.65, 3.2)
-    y += r.hp(y, 2200) * (0.14 + 0.62 * ease + 0.46 * np.exp(-abs(t) / 0.014))
+    y = r.eq(r.hp(voices, 85), 1700, 0.65, 3.2)
+    y += r.hp(y, 2200) * (0.14 + 0.62 * ease + 0.46 * np.exp(-abs(t) / 0.014))[:, None]
     return y

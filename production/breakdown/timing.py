@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["numpy==2.4.6", "scipy==1.17.1", "mido==1.3.3", "pedalboard==0.9.26", "soundfile==0.14.0"]
 # ///
-"""Take 33. Run after render.py in the same scratch directory."""
+"""Take 34. Run after render.py in the same scratch directory."""
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -14,6 +14,7 @@ from scipy import signal as sg
 
 import render as r
 import score as sc
+from fretboard import OPEN, fingering, process_strings
 from palm import palm, picks, recording, root
 
 R = r.R
@@ -96,7 +97,7 @@ def rhythm(j):
 def slide(j, notes, t):
     # The 3ST samples span three consecutive fret positions. For a single
     # fret, start halfway through the recorded movement.
-    y = np.zeros(len(t))
+    y = np.zeros((len(t), len(notes)))
     for k, (_, key, _) in enumerate(notes):
         name = ("c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b")[
             key % 12
@@ -104,8 +105,8 @@ def slide(j, notes, t):
         file = root / "Slide_Down" / "3ST" / f"{name}_Slide_Down_3ST.flac"
         x, s = sf.read(file, frames=42000, always_2d=True)
         phase = (t - 0.003 * k) * s * 11 / 12 * 2 ** ((-0.45 + 0.066 * j) / 12)
-        z = np.interp(phase + 0.105 * s, np.arange(len(x)), x[:, j], left=0)
-        y += z * (0.162, 0.107, 0.073)[k]
+        z = np.interp(phase + 0.105 * s, np.arange(len(x)), x[:, j], left=0, right=0)
+        y[:, k] = z * (0.162, 0.107, 0.073)[k]
     return r.eq(r.hp(y, 73), 1250, 0.9, 3.8)
 
 
@@ -124,7 +125,7 @@ def contact(dry, j, at, kind, i, key, gain):
     dry[a : a + len(t)] += r.hp(y, 180) * env * gain
 
 
-def power_chord(j, pos, notes, t, deck, release, space):
+def power_chord(j, pos, notes, t, deck, release, space, *, lanes=None):
     # Roll over the strings faster on accents. On passing chords only
     # brush the octave, letting the lower two strings carry the pitch.
     push = pos in (8, 40, 68, 76, 86, 92)
@@ -132,15 +133,35 @@ def power_chord(j, pos, notes, t, deck, release, space):
     spacing = (0.68 if push else 1.27 if catch else 1) * (
         1.45 if j and pos in (70, 92, 108) else 1
     )
-    y = np.zeros(len(t))
+    y = np.zeros((len(t), len(notes)))
+    if lanes is None:
+        lanes = fingering([key for _, key, _ in notes], j)
     for k, (at, key, v) in enumerate(notes):
-        take = deck.get(key, (j + k) % 3) + 1
-        deck[key] = take % 3
-        raw, onset = recording("Sus_Down", key, take, j)
+        lane = lanes[k]
+        fret = key - OPEN[j][lane]
+        stroke = deck.get((lane, key), 0)
+        deck[(lane, key)] = stroke + 1
+        take = (stroke + j + k) % 3 + 1
+        # Alternate neighboring recorded frets on repeated voicings and
+        # restore the written pitch before the attack settles.
+        offset = (0, 0, 0, 1, -1, 1, 0, -1, 1)[stroke % 9] if pos != sc.END else 0
+        raw, onset = recording("Sus_Down", key + offset, take, j, full=pos == sc.END)
         landing = (at - notes[0][0]) * spacing
         u = t - landing
         cents = -47 + 6 * j + (-2, 2, 0)[take - 1]
-        cents += (22 if push else 13) * np.exp(-np.maximum(u, 0) / 0.064)
+        cents -= 100 * offset
+        force = np.clip((v - 85) / 41, 0.14, 1)
+        cents += (
+            (1.0, 0.66, 0.50, 0.47, 0.41, 0.37)[lane]
+            * (20 if push else 14)
+            * force
+            * np.exp(-np.maximum(u, 0) / (0.065 - 0.009 * lane))
+        )
+        cents += (0, -3, -1.5, 0.5, 1, 1.5)[lane] + min(fret, 5) * 0.55
+        if fret and pos != sc.END:
+            cents += np.clip((u - 0.078) * 45, 0, 6.5) * np.sin(
+                u * 32 + lane * 0.53 + j
+            )
         if k == 1 and j and pos in (20, 68, 84, 92, 100):
             # Pull the tritone towards the fifth with the ring finger,
             # leaving the index finger planted on the root.
@@ -154,8 +175,7 @@ def power_chord(j, pos, notes, t, deck, release, space):
                 * depth
             )
             cents += np.sin(u * 34) * np.clip(u * 20 - 3, 0, 12)
-        if j and pos in (20, 68, 84):
-            cents += np.interp(u, [0.008, 0.1, 0.16, 0.32], [0, 26, 23, 0])
+
         # Shift the sounding chord without a second pick. Let the strings
         # change position a few milliseconds apart.
         if pos in sc.shifts[j]:
@@ -163,17 +183,31 @@ def power_chord(j, pos, notes, t, deck, release, space):
                 (u - 0.279 - 0.009 * j - 0.002 * k) / (0.119 + 0.009 * j), 0, 1
             )
             cents -= 100 * fall * fall * (3 - 2 * fall)
-        if pos in (0, 112):
-            lift = np.clip((u - 0.64 - 0.014 * j - 0.003 * k) / 0.145, 0, 1)
-            cents += 100 * lift * lift * (3 - 2 * lift)
+        if pos == sc.END:
+            cents += np.interp(u, [0.0, 0.19, 1.1, 2.6, 5.8], [0, 0, -4, -9, -12])
+            cents += np.sin(u * (6.55 + k * 0.35) + j) * np.clip(u * 3.1, 0, 4.5)
         if pos in (76, 108):
             fall = np.clip((u - 0.267 - 0.012 * j - 0.003 * k) / 0.143, 0, 1)
             cents -= 200 * fall * fall * (3 - 2 * fall)
-        if pos in (0, 14, 22, 46, 70, 80, 86, 92, 96, 112):
+        if fret and pos in (0, 14, 22, 46, 70, 80, 86, 92, 96, 112):
             cents += np.sin(u * 29 + 1.8 * j) * np.clip((u - 0.14) * 21, 0, 10)
         phase = np.cumsum(11 / 12 * 2 ** (cents / 1200))
         phase -= phase[np.argmin(abs(u))]
-        string = np.interp(phase + onset, np.arange(len(raw)), raw, left=0)
+        string = np.interp(phase + onset, np.arange(len(raw)), raw, left=0, right=0)
+        if pos in (0, 112):
+            # Fret the ringing chord one string at a time. Crossfade into
+            # the next fret past the attack so there's no second pick.
+            hammer = 0.70 + 0.012 * j + 0.006 * k
+            new, start = recording("Sus_Down", key + 1, 1 + take % 3, j)
+            rebound = np.interp(
+                start + (u - hammer + 0.068) * R * 0.893,
+                np.arange(len(new)),
+                new,
+                left=0,
+                right=0,
+            )
+            w = np.clip((u - hammer) / 0.016, 0, 1) * np.pi / 2
+            string = string * np.cos(w) + 0.89 * rebound * np.sin(w)
         # The palm settles on the low string. The upper strings keep
         # ringing until the fretting fingers lift or move to the next chord.
         shift = (0, 0.018, 0.032)[k] * (1.6 if j else 1)
@@ -182,7 +216,15 @@ def power_chord(j, pos, notes, t, deck, release, space):
         level = np.exp(-age / linger) * (0.213, 0.175, 0.104 if not catch else 0.06)[k]
         if k == 1 and j == 1 and pos in (8, 40, 68):
             level *= 1.37
-        y += string * level * (v / 120) ** 1.6
+        # The treble edge of the pick catches different amounts of the
+        # upper notes as its angle changes between downstrokes.
+        angle = np.sin(1.37 * pos + j * 0.91)
+        level *= 1 + (0.025, 0.13, 0.24, 0.18, 0.14, 0.10)[lane] * angle
+        if lane and pos != sc.END:
+            level *= 1 - (0.18 if lane == 1 else 0.28) * np.exp(
+                -np.maximum(u, 0) / 0.044
+            )
+        y[:, k] = string * level * (v / 120) ** 1.6
     return r.eq(r.hp(y, 78), 1460, 1, 3.3)
 
 
@@ -201,7 +243,9 @@ def harmonic(wave, u):
         [0, 0.002, 0.017, 0.056, 0.152, 0.186, 0.12, 0.008],
     )
     lose_grip = amount * 2.9
-    return wave * (1 - lose_grip) + h * amount
+    wave *= (1 - lose_grip)[:, None]
+    wave[:, 2] += h * amount
+    return wave
 
 
 def ring_through(dry, j):
@@ -239,7 +283,8 @@ def ring_through(dry, j):
 
 
 def play_channel(j):
-    dry = np.zeros(round(sc.DURATION * R), dtype=np.float32)
+    bus = np.zeros((round(sc.DURATION * R), 6), dtype=np.float32)
+    dry = bus[:, 0]
     starts = rhythm(j)
     chords = groups(sc.parts[j])
     deck = {20: picks(j), 21: picks(j + 2)}
@@ -291,26 +336,28 @@ def play_channel(j):
         env = np.sin(rise * np.pi / 2) ** 2
         env *= np.clip((t[-1] - t) / 0.018, 0, 1) ** 2
         age = np.maximum(0, t - stop)
-        if art == 17 and pos != sc.END and pos not in glides:
+        if art == 17 and pos not in glides:
             wave = power_chord(j, pos, notes, t - begin, strings, stop - begin, space)
+            if pos == sc.END:
+                wave *= x[: len(t)].std() / wave.sum(axis=1).std()
         elif pos in glides:
-            wave = slide(j, notes, t - begin) * np.exp(-age / 0.024)
+            wave = slide(j, notes, t - begin) * np.exp(-age / 0.024)[:, None]
             env *= np.minimum(1, (t - t[0]) / 0.035)
         elif muted:
             wave = palm(j, count, pos, art, notes, t - begin, deck)
             count += 1
             if pos in (32, 48, 64):
-                wave *= 1 + 0.36 * np.exp(-np.maximum(t - begin, 0) / 0.052)
+                wave *= (1 + 0.36 * np.exp(-np.maximum(t - begin, 0) / 0.052))[:, None]
             if space:
                 # Relax the grip over a longer stretch of string travel.
                 # Lose the rasp first and let the low string die away last.
                 rest = np.maximum(t - stop + 0.091, 0)
-                wave -= r.hp(wave, 1380) * (1 - np.exp(-rest / 0.065)) * 0.74
-                wave *= np.exp(-rest / (0.093 if j else 0.072) - age / 0.105)
+                wave -= r.hp(wave, 1380) * (1 - np.exp(-rest / 0.065))[:, None] * 0.74
+                wave *= np.exp(-rest / (0.093 if j else 0.072) - age / 0.105)[:, None]
             else:
-                wave *= np.exp(-age / (0.014 if move else 0.009))
+                wave *= np.exp(-age / (0.014 if move else 0.009))[:, None]
         else:
-            wave = x[: b - a] * np.exp(-age / 0.018)
+            wave = (x[: b - a] * np.exp(-age / 0.018))[:, None]
         if j and pos == sc.END:
             wave = harmonic(wave, t - begin)
         if pos in (10, 34, 38, 55, 65):
@@ -319,18 +366,22 @@ def play_channel(j):
             contact(dry, j, stop - 0.009, "stop", i, notes[0][1], 0.036)
         if muted and pos in (34, 37, 38, 55, 65):
             # Let the heel deaden the fundamental while the pick still rasps.
-            body = sg.sosfiltfilt(sg.butter(2, 420, fs=R, output="sos"), wave)
-            wave -= body * np.interp(t - begin, [0, 0.035, 0.109], [0.04, 0.19, 0.44])
+            body = sg.sosfiltfilt(sg.butter(2, 420, fs=R, output="sos"), wave, axis=0)
+            wave -= (
+                body
+                * np.interp(t - begin, [0, 0.035, 0.109], [0.04, 0.19, 0.44])[:, None]
+            )
         if muted and not space:
             # Give the next downstroke a little space to speak.
             settle = np.maximum(0, t - begin - 0.093)
             pressure = 1.55 if j else 2.85
             if pos in (96, 97, 98):
                 pressure *= 1.85
-            wave *= np.exp(-settle * pressure)
+            wave *= np.exp(-settle * pressure)[:, None]
         if muted and pos in (32, 48, 64, 96):
             wave *= 1.19
-        dry[a:b] += wave * env
+        lanes = fingering([note[1] for note in notes], j)
+        bus[a:b, lanes] += wave * env[:, None]
         # A real release carries the contact of the muting hand through the
         # gap. Use the outgoing key for the short pitched component.
         if j == 1 and pos in (8, 10, 40, 86, 90):
@@ -359,8 +410,10 @@ def play_channel(j):
                 0.013 if art == 20 else 0.021,
             )
 
-    ring_through(dry, j)
-    y = r.hp(dry, 64)
+    ring_through(bus[:, 2], j)
+    bus = process_strings(bus, j)
+    sf.write(sc.parts[j].name + "-strings.wav", bus, R, subtype="FLOAT")
+    y = r.hp(bus.sum(axis=1), 64)
     r.amplify("timed-" + sc.parts[j].name, ("6505mxr", "5150")[j], j, y, R)
 
 
@@ -372,22 +425,20 @@ if __name__ == "__main__":
         list(pool.map(make, range(2)))
         list(pool.map(play_channel, range(2)))
     guitars = r.guitars(looser=True, prefix="timed-", texture="timed-texture")
-    sf.write("take33-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
-    bass, drums = r.bass(), r.kit()
+    sf.write("take34-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
+    bass = r.bass()
+    sf.write("bass-34.wav", bass * (0.87 / abs(bass).max()), R, subtype="PCM_24")
+    drums = r.export_kit_stems("drums")
     sf.write(
-        "take33-rhythm.wav",
+        "take34-rhythm.wav",
         r.mix(np.zeros_like(guitars), bass, drums),
         R,
         subtype="PCM_24",
     )
     sf.write(
-        "kit-33.wav",
+        "kit-34.wav",
         r.mix(np.zeros_like(guitars), np.zeros_like(bass), drums),
         R,
         subtype="PCM_24",
     )
-    pedal = r.kit(kick_only=True)
-    sf.write("kick-33.wav", pedal * (0.87 / np.abs(pedal).max()), R, subtype="PCM_24")
-    snare = r.kit(snare_only=True)
-    sf.write("snare-33.wav", snare * (0.87 / np.abs(snare).max()), R, subtype="PCM_24")
-    sf.write("breakdown-33.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")
+    sf.write("breakdown-34.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")

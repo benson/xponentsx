@@ -118,10 +118,6 @@ snare = Part("snare")
 metal = Part("metal")
 toms = Part("toms")
 ghost = Part("ghost")
-for cc, value in [(42, 8), (45, 29), (44, 60), (46, 0)]:
-    toms.cc(0.005, cc, value)
-
-
 for j, p in enumerate(parts):
     if j == 1:
         p.cc(0.005, 23, 96)
@@ -412,4 +408,4 @@ wash(80, 83.9, 17, [35, 42], 125)
 wash(92, 95.96, 17, [38, 44], 116)
 wash(END, END + 29.4, 17, [35, 42, 47], 124)
 
-tracks = parts + [toms, overdub]
+tracks = parts + [overdub]

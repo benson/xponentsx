@@ -6,7 +6,6 @@
 
 import os
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from functools import lru_cache
 from itertools import pairwise
@@ -18,7 +17,17 @@ import soundfile as sf
 from scipy import signal as sg
 from scipy.ndimage import uniform_filter1d
 
-from score import DURATION, bass_part, ghost, kick, metal, parts, snare, times, tracks
+from score import (
+    DURATION,
+    bass_part,
+    ghost,
+    kick,
+    metal,
+    parts,
+    snare,
+    times,
+    toms,
+)
 
 lib = Path(
     os.environ.get("XP_INSTRUMENTS", Path.home() / "Library/Caches/xponentsx")
@@ -36,13 +45,7 @@ def instrument(pattern):
 
 def sample(part, output=None):
     name = output or part.name
-    path = (
-        "gtr/*/Programs/01-*.sfz"
-        if part.name in ("left", "right", "texture")
-        else "bass/*/*KSOP/#*.sfz"
-        if part.name == "bass"
-        else "drums/DrumGizmo/MuldjordKit/Stereo/*.sfz"
-    )
+    path = "gtr/*/Programs/01-*.sfz"
     part.save(name=name)
     cmd = [
         lib / "play",
@@ -76,7 +79,7 @@ def amplify(name, model, ch, y, s):
     if name.startswith("timed-"):
         y = hp(y, 105 if ch == 0 else 89)
         y = eq(y, 1120 if ch == 0 else 910, 1.2, 3 if ch == 0 else 1.6)
-        y = norm(y, 0.0118 if ch == 0 else 0.0133)
+        y = norm(y, 0.0058 if ch == 0 else 0.0056)
     else:
         y = norm(y, 0.010 if ch == 0 else 0.012)
     sf.write(name + "di.wav", y, s, subtype="FLOAT")
@@ -133,12 +136,6 @@ def room(x, amt, size=0.27):
         x.T, R
     ).T
     return x + norm(lp(hp(wet, 155), 6800), amt * x.std())
-
-
-def compress_drum(x, level, threshold, release):
-    # Only touch the drum that made the peak.
-    y = norm(x, level)
-    return norm(comp(y, threshold, 2.9, 2.4, release), level)
 
 
 def drive(x, knee):
@@ -224,67 +221,131 @@ def shells(snare_speed=1.164, kick_speed=0.858):
     return output[:, 0:1], output[:, 1:3], output[:, 3:4], output[:, 4:6]
 
 
-def cymbals():
-    # Each pair of overheads and distant mics follows the same strike.
-    # Rotate within a dynamic range, including softer return strokes.
-    root = lib / "drums/DrumGizmo/MuldjordKit/Samples"
+def kit_voices():
+    # Name, recordings in score order, relative strength, spot position.
+    # The high and low toms follow their overhead image. On the ride use
+    # the same mic and position for the bow and bell.
     voices = {
-        49: ("CrashL", [9, 7, 8], 1.00),
-        57: ("CrashR", [9, 10, 8], 1.04),
-        52: ("China", [10, 6, 8, 5, 9, 7], 1.18),
-        46: ("HihatOpen", [16, 18, 15, 17, 14, 13], 0.87),
-        42: ("HihatClosed", [21, 20], 0.76),
-        51: ("RideR", [7, 6, 9, 5, 8], 0.84),
-        53: ("RideRBell", [8, 7], 0.86),
+        48: ("Tom1", [9], 1.08, -0.39),
+        47: ("Tom2", [10, 7], 1.05, -0.13),
+        45: ("Tom3", [7, 8, 10], 1.04, 0.23),
+        41: ("Tom4", [10, 9, 8, 11, 7], 0.96, 0.41),
+        49: ("CrashL", [9, 8, 7, 9, 8, 7], 1.00, 0),
+        57: ("CrashR", [9, 8, 10, 9, 10], 1.02, 0),
+        52: ("China", [10, 7, 4, 9, 6, 8, 5, 10, 6, 9, 4, 7, 8, 5], 1.10, 0),
+        46: ("HihatOpen", [11, 17, 13, 15, 18, 12, 16, 10, 17, 13, 18], 0.84, -0.27),
+        42: ("HihatClosed", [20, 16], 0.73, -0.27),
+        51: ("RideR", [6, 7, 9, 5, 6], 0.82, 0.32),
+        53: ("RideRBell", [7, 8], 0.98, 0.32),
     }
+    root = lib / "drums/DrumGizmo/MuldjordKit/Samples"
     events = sorted(
         (round(t * R), m.note, m.velocity)
-        for t, m in metal.events
+        for t, m in metal.events + toms.events
         if m.type == "note_on"
     )
-    bus = np.zeros((round(DURATION * R), 4), dtype="f")
-    counts = dict.fromkeys(voices, 0)
 
-    @lru_cache(maxsize=24)
-    def strike(name, index):
-        def mic(m):
-            return sf.read(root / name / f"{index}-{name}-{m}.flac", dtype="float32")[0]
+    @lru_cache(maxsize=20)
+    def take(name, idx, key):
+        # All channels from the same strike, with their original time of flight.
+        labels = ["OHL", "OHR", "AmbL", "AmbR"]
+        if name.startswith("Tom"):
+            labels.append(name)
+        elif name.startswith("Hihat"):
+            labels.append("Hihat")
+        elif name.startswith("Ride"):
+            labels.append("RideR")
+        raw = [
+            sf.read(root / name / f"{idx}-{name}-{m}.flac", dtype="float32")[0]
+            for m in labels
+        ]
+        # Raise the two racks, separate the lower shells and darken the china.
+        rate = {48: 161, 47: 159, 45: 140, 41: 141, 52: 132}.get(key, 147)
+        return sg.resample_poly(np.column_stack(raw), 160, rate, axis=0)
 
-        pair = np.stack([mic(m) for m in ("OHL", "OHR", "AmbL", "AmbR")], axis=1)
-        if name.startswith(("Hihat", "Ride")):
-            spot = mic("Hihat" if name.startswith("Hihat") else "RideR")
-            pair[:, :2] += norm(spot, pair[:, :2].std() * 0.6)[:, None]
-        pair = sg.resample_poly(pair, 160, 135 if name == "China" else 147, axis=0)
-        pair /= pair[:7680, :2].std()
-        # Let the ring come forward behind each cymbal attack.
-        t = np.arange(len(pair)) / R
-        rise = 6.3 if name == "China" else 2.9 if name.startswith("Crash") else 1.5
-        pair *= 10 ** (
-            np.interp(
-                t, [0, 0.045, 0.19, 0.36, 0.68, 1.1], [0, 0, rise * 0.55, rise, rise, 0]
-            )[:, None]
-            / 20
-        )
-        return pair
+    def unit(a):
+        return a / a[:7200].std()
 
-    for i, (start, n, v) in enumerate(events):
-        name, choices, level = voices[n]
-        index = choices[counts[n] % len(choices)]
-        counts[n] += 1
-        x = strike(name, index) * (level * (v / 124) ** 1.72)
-        if n == 46:
-            # The foot closes both hats, cutting off all previous open hits.
-            stop = next(
-                (t - start for t, key, _ in events[i + 1 :] if key == 42), len(x)
-            )
-            if stop < len(x):
-                x[stop:] *= np.exp(-np.arange(len(x) - stop) / 820)[:, None]
-        length = min(len(x), len(bus) - start)
-        bus[start : start + length] += x[:length]
-    return bus[:, :2], bus[:, 2:]
+    tracks = {}
+    for key, (name, strikes, level, pan) in voices.items():
+        part = np.zeros((round(DURATION * R), 2), dtype="f")
+        is_tom = name.startswith("Tom")
+        hat = name.startswith("Hihat")
+        strokes = [(t, v) for t, n, v in events if n == key]
+        for (start, v), idx in zip(strokes, strikes, strict=True):
+            x = take(name, idx, key)
+            oh, far = x[:, :2], x[:, 2:4]
+            if pan:
+                spot = x[:, 4:5] * np.sqrt(np.array([1 - pan, 1 + pan], dtype="f"))
+            if is_tom:
+                # Preserve the full low ring on the direct mic. Let the live room
+                # and overheads carry the stick through the fast descent.
+                body = eq(eq(hp(spot, 47), 380, 1.1, -4.8), 4130, 1, 6.2)
+                y = unit(body) + 0.42 * unit(hp(oh, 275)) + 0.44 * unit(hp(far, 108))
+                if start > (times[-1] - 0.04) * R:
+                    y *= 0.67
+                y *= (v / 124) ** 1.32
+            else:
+                # The wide overheads carry the wash. Keep a little of the fast
+                # stick transient on the close mics even on the lighter returns.
+                y = unit(oh) + (0.60 if key == 52 else 0.43) * unit(far)
+                if pan:
+                    y += (0.90 if hat else 0.62) * unit(spot)
+                # Retain some of the recorded force variation, particularly
+                # the quieter rebounds off the flexible edge of the china.
+                typical = {
+                    49: -18,
+                    57: -23,
+                    52: -22,
+                    46: -38,
+                    42: -41,
+                    51: -42,
+                    53: -36,
+                }[key]
+                touch = (oh[:7200].std() / (10 ** (typical / 20))) ** 0.35
+                y = unit(y) * touch
+                y = 0.70 * y + 0.30 * y.mean(1, keepdims=True)
+                t = np.arange(len(y)) / R
+                rise = 6.3 if key == 52 else 4.9 if not pan else 2.4
+                y *= 10 ** (
+                    np.interp(t, [0, 0.038, 0.30, 0.73, 1.41], [0, 0, rise, rise, 0])[
+                        :, None
+                    ]
+                    / 20
+                )
+                if key == 46:
+                    # Pressure from the foot tightens the open pair before
+                    # contact. The previous hit dies across the closing stroke.
+                    end = next((a for a, n, _ in events if n == 42 and a > start), None)
+                    if end is not None:
+                        y *= np.interp(
+                            t - (end - start) / R,
+                            [-0.089, -0.024, 0, 0.024, 0.112],
+                            [1, 0.75, 0.31, 0.1, 0],
+                        )[:, None]
+                y *= (v / 124) ** (1.08 if hat else 1.26)
+            size = min(len(y), len(part) - start)
+            part[start : start + size] += y[:size] * level
+        if is_tom:
+            tracks[name] = part
+        else:
+            tracks[name] = eq(hp(part, 560 if not hat else 725), 8700, 0.9, 4.5)
+    # Apply the same gain reduction across each family so the separate
+    # prints add back to the exact bus, preserving quieter answers.
+    for family, level, threshold, attack, release in [
+        (True, 0.069, -11, 12, 137),
+        (False, 0.095, -20, 8, 135),
+    ]:
+        keys = [n for n in tracks if n.startswith("Tom") == family]
+        dry = sum(tracks[n] for n in keys)
+        wet = norm(comp(norm(dry, level), threshold, 2.5, attack, release), level)
+        gain = np.divide(wet, dry, out=np.ones_like(dry), where=np.abs(dry) > 1e-12)
+        for n in keys:
+            tracks[n] *= gain
+    return tracks
 
 
-def kit(*, kick_only=False, snare_only=False):
+def kit(*, kick_only=False, snare_only=False, stems=None):
     s, sr, k, kr = shells()
     # Keep the beater and shell separate so the first low half-cycle
     # doesn't trigger compression on the beater attack.
@@ -318,22 +379,34 @@ def kit(*, kick_only=False, snare_only=False):
     sr = norm(comp(norm(sr, 0.095), -21, 4.5, 4, 110), 0.049)
     if snare_only:
         return s + sr
-    t = compress_drum(eq(read("toms")[: len(s)], 2750, 1, 3.6), 0.06, -12, 112)
-    end = round(times[-1] * R)
-    t[end - 2400 : end - 480] *= np.linspace(1, 0.63, 1920)[:, None]
-    t[end - 480 :] *= 0.63
-    overheads, distant = cymbals()
-    cym = eq(hp(overheads, 585), 8250, 0.84, 5.3)
-    cym = norm(comp(norm(cym, 0.082), -19, 2.8, 10, 138), 0.092)
-    air = norm(hp(distant, 415), 0.030)
-    cym = cym * 0.78 + cym.mean(axis=1, keepdims=True) * 0.22
+    voices = kit_voices()
+    t = sum(x for n, x in voices.items() if n.startswith("Tom"))
+    cym = sum(x for n, x in voices.items() if not n.startswith("Tom"))
     shell = k + s + t
     crushed = comp(lp(hp(sr + kr + shell * 0.48, 93), 6400), -32, 10, 5, 125)
     crushed = drive(norm(crushed, 0.113), 0.29)
-    return room(shell, 0.048, 0.33) + sr + kr + air + cym + norm(crushed, 0.055)
+    shared = room(shell, 0.048, 0.33) - shell + norm(crushed, 0.055)
+    if stems is not None:
+        stems.update({"Kick": k + kr, "Snare": s + sr, **voices, "Parallel": shared})
+    return shell + sr + kr + cym + shared
 
 
-def guitars(looser=False, *, prefix=None, texture="textureamp"):
+def export_kit_stems(folder, *, listen=False):
+    """Write mix-gain float stems, or peak-matched 24-bit files for solo playback."""
+    path = Path(folder)
+    path.mkdir(parents=True, exist_ok=True)
+    stems = {}
+    drums = kit(stems=stems)
+    for name, audio in stems.items():
+        if listen:
+            audio = audio * (0.87 / abs(audio).max())
+        sf.write(
+            path / (name + ".wav"), audio, R, subtype="PCM_24" if listen else "FLOAT"
+        )
+    return drums
+
+
+def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
     if prefix is None:
         prefix = "loose-" if looser else ""
     gs = []
@@ -348,7 +421,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
         dirt = sg.resample_poly(dirt, 1, 4)[: len(dry)]
         bottom = cab(hp(dirt, 92), "LR_Cap" if n == "right" else "LL_Cap")
         z = hp(cab(y, cap), 84)
-        z += norm(lp(hp(bottom, 155), 5080), 0.46)
+        z += norm(lp(hp(bottom, 155), 5080), 0.34)
         z = eq(z, 4080, 2.8, 2.7 if n == "left" else 3.5)
         z = eq(eq(z, 305, 1.12, -6.3), 1850, 1.3, trim)
         # The driven amp flattens the level difference between return
@@ -381,16 +454,41 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
                 [-600, 0, count * 0.48, count, count + 1600],
                 [1, level, level, stop * level, 1],
             )
-        gs.append(norm(z * gain))
+        # Restore a little of the player's pick dynamics lost in the
+        # flat portion of the high gain amp response.
+        energy = np.sqrt(
+            uniform_filter1d(dry.astype(float) ** 2, round(R * 0.044)).clip(0)
+        )
+        lift = np.interp(
+            energy / dry.std(),
+            [0, 0.15, 0.52, 1, 1.8, 3.5],
+            [0.78, 0.83, 0.92, 1.0, 1.095, 1.16],
+        )
+        gs.append(norm(z * gain * lift))
     g = np.stack(gs, axis=1)
     extra = norm(lp(hp(cab(read(texture), "2xV30"), 180), 4700), 0.129)
+    if texture == "timed-texture":
+        # A high gain preamp can hold even a dying harmonic at full
+        # volume. Let the winding down of the clean pickup shape the tail.
+        pickup = read("texturedi")
+        pickup = np.pad(pickup[1488:], (0, 1488))
+        level = np.sqrt(
+            uniform_filter1d(pickup.astype(float) ** 2, round(R * 0.084)).clip(0)
+        )
+        extra *= np.interp(
+            level / pickup.std(),
+            [0, 0.04, 0.19, 0.6, 1.4, 2.7],
+            [0.35, 0.63, 0.75, 0.88, 1.0, 1.04],
+        )
+    if separate:
+        return (*gs, extra)
     # A quieter room pickup shares some of the far speaker with each side.
     bleed = lp(hp(g[:, ::-1], 180), 5100)
     for tap, gain in [(0.007, 0.057), (0.0135, -0.046), (0.023, 0.035)]:
         lag = round(tap * R)
         g[lag:] += gain * bleed[:-lag]
-    g = room(0.975 * g + 0.025 * g[:, ::-1] + extra[:, None], 0.226, 0.4)
-    g = eq(eq(g, 148, 1.72, 4.35), 655, 0.87, -3.2)
+    g = room(0.975 * g + 0.025 * g[:, ::-1] + extra[:, None], 0.18, 0.4)
+    g = eq(eq(g, 148, 1.72, 4.35), 655, 0.87, -1.7)
     g = eq(eq(g, 3320, 2.8, -2.1), 5950, 1.65, -7.4)
     g = eq(eq(g, 1060, 1.42, -0.8), 2220, 1.82, -2.25)
     # Ease the cabinet resonance back between downstrokes.
@@ -425,15 +523,20 @@ def accents(track, times, gains, lead=0):
 
 
 def bass():
-    x = tune(read("bass")[:, 0])
-    # Compensate for lead-in on the picked bass samples.
-    lead = round(0.013 * R)
-    x = np.pad(x[lead:], (0, lead))
-    body = lp(hp(x, 45), 250)
+    import picked
+
+    x = picked.play(instrument("bass/*/Samples"), bass_part, DURATION)
+    return bass_amp(x)
+
+
+def bass_amp(x, exercise=None):
+    body = eq(lp(hp(x, 23), 210), 31, 1.8, 5)
     body = norm(comp(norm(eq(body, 92, 1.28, 4.3), 0.13), -20, 4.3, 21, 115))
     # Leave room for the first cycles of the kick. Keep the midrange
     # and the sound of the pick present throughout each hit.
     strike = accents(kick, [0, 0.01, 0.03, 0.066, 0.112], [0, 1, 1, 0.37, 0], 0.004)
+    if exercise is not None:
+        strike = 0
     low = sg.sosfiltfilt(sg.butter(2, 105, fs=R, output="sos"), body)
     body -= low * 0.39 * strike
     # Blend the harmonics of the low strings under the existing pick channel.
@@ -443,9 +546,9 @@ def bass():
     )
     weight = norm(lp(hp(weight, 135), 750))
     # Drive the mids hard, keeping the low end on the separate body path.
-    pre = eq(lp(hp(x, 75), 4000), 770, 1.15, 4)
+    pre = eq(lp(hp(x, 180), 5000), 1160, 1.1, 4)
     grit = sg.resample_poly(
-        np.tanh(sg.resample_poly(pre, 3, 1) * 136 + 0.22) - np.tanh(0.22), 1, 3
+        np.tanh(sg.resample_poly(pre, 3, 1) * 32 + 0.22) - np.tanh(0.22), 1, 3
     )
     grit = norm(eq(lp(hp(grit, 165), 2300), 770, 1, 2.5))
     amplify("grind", "6505mxr", 1, pre, R)
@@ -462,7 +565,10 @@ def bass():
     pick = hp(x, 1030)
     pick = norm(comp(norm(pick, 0.068), -22, 3.4, 9, 88))
     accent = accents(
-        bass_part, [0, 0.024, 0.068, 0.135, 0.2], [0, 1, 0.9, 0.23, 0], 0.009
+        exercise or bass_part,
+        [0, 0.024, 0.068, 0.135, 0.2],
+        [0, 1, 0.9, 0.23, 0],
+        0.009,
     )
     # Ease the metallic attacks on the exposed fill and the sixth bar.
     edge = np.interp(
@@ -470,9 +576,11 @@ def bass():
         [11.08, 11.15, 11.88, 12.08, 15.70, 15.8, 15.95, 16.06],
         [1, 0.66, 0.66, 1, 1, 0.75, 0.75, 1],
     )
+    if exercise is not None:
+        edge = 1
     return norm(
-        (body + 0.22 * weight + 0.51 * grit + 0.424 * stack + 0.052 * pick * edge)
-        * (1 + 0.17 * accent)
+        (body + 0.19 * weight + 0.25 * grit + 0.28 * stack + 0.071 * pick * edge)
+        * (1 + 0.12 * accent)
     )
 
 
@@ -591,6 +699,6 @@ def solo(g):
 
 
 if __name__ == "__main__":
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        list(pool.map(sample, tracks[2:]))
-    render("texture", "5150", 0)
+    from fretboard import texture_strings
+
+    texture_strings()
