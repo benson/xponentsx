@@ -7,6 +7,8 @@
 import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +16,7 @@ import pedalboard as pb
 import soundfile as sf
 from scipy import signal as sg
 
-from score import DURATION, snare, tracks
+from score import DURATION, parts, snare, tracks
 
 lib = Path(
     os.environ.get("XP_INSTRUMENTS", Path.home() / "Library/Caches/xponentsx")
@@ -30,7 +32,8 @@ def instrument(pattern):
     return matches[0]
 
 
-def sample(part):
+def sample(part, output=None):
+    name = output or part.name
     path = (
         "gtr/*/Programs/01-*.sfz"
         if part.name in ("left", "right", "texture")
@@ -38,22 +41,22 @@ def sample(part):
         if part.name == "bass"
         else "drums/DrumGizmo/MuldjordKit/Stereo/*.sfz"
     )
-    part.save()
+    part.save(name=name)
     cmd = [
         lib / "play",
         "--midi",
-        part.name + ".mid",
+        name + ".mid",
         "--sfz",
         instrument(path),
         "--wav",
-        part.name + ".wav",
+        name + ".wav",
         "-s",
         str(R),
         "-b",
         "128",
         "--use-eot",
     ]
-    with open(part.name + ".log", "w") as log:
+    with open(name + ".log", "w") as log:
         subprocess.run(cmd, stdout=log, stderr=log, check=True)
 
 
@@ -64,6 +67,10 @@ def tune(x):
 def render(name, model, ch):
     x, s = sf.read(name + ".wav", dtype="float32")
     y = tune(x[:, ch])
+    amplify(name, model, ch, y, s)
+
+
+def amplify(name, model, ch, y, s):
     y *= (0.015 if ch == 0 else 0.018) / y.std()
     sf.write(name + "di.wav", y, s, subtype="FLOAT")
     subprocess.run(
@@ -146,13 +153,13 @@ def kit():
     return room(k + s + t, 0.135, 0.26) + air + cym
 
 
-def guitars():
+def guitars(looser=False):
     gs = []
     for n, cap, edge in [
         ("left", "UR_Cap", "I_GOD_Ironheart"),
         ("right", "UL_Cap", "LL_Cap"),
     ]:
-        y = read(n + "amp")
+        y = read(("loose-" if looser else "") + n + "amp")
         z = cab(y, cap) * 0.62 + cab(y, edge) * 0.38
         z = eq(eq(hp(z, 83), 345, 1.15, -3), 118, 1.8, 1.1)
         z = eq(eq(z, 825, 1, -1.8), 3300, 1.4, 1.6)
@@ -160,6 +167,9 @@ def guitars():
     g = np.stack(gs, axis=1)
     extra = norm(lp(hp(cab(read("textureamp"), "2xV30"), 145), 4900), 0.267)
     g = room(g * 0.91 + g[:, ::-1] * 0.09 + extra[:, None], 0.149, 0.215)
+    if looser:
+        z = eq(eq(eq(g, 110, 1.7, 2.6), 710, 1.05, -3.8), 3430, 2, -1.3)
+        return eq(eq(z, 4080, 3.8, 3.6), 5450, 3.3, -5.5)
     return eq(eq(eq(g, 110, 1.7, 2.3), 785, 1.15, -1.9), 3430, 2, -1.3)
 
 
@@ -190,6 +200,50 @@ def mix(g, b, d):
     return x * 0.86 / abs(x).max()
 
 
+def loose_mutes(channel):
+    """Let a little of the same stroke ring through each muted note."""
+    part = parts[channel]
+    name = "loose-" + part.name
+    ringing = deepcopy(part)
+    for _, msg in ringing.events:
+        if msg.type in ("note_on", "note_off") and msg.note in (20, 21):
+            msg.note -= 3
+    sample(ringing, name)
+    dry = tune(read(part.name)[:, channel])
+    sustain = tune(read(name)[:, channel])
+    # The articulation switches precede their strums by 34 ms in the score.
+    strokes = [
+        (t + 0.034, msg.note)
+        for t, msg in part.events
+        if msg.type == "note_on" and msg.note < 30
+    ]
+    wet = np.zeros_like(dry)
+    for i, ((at, art), (end, _)) in enumerate(pairwise(strokes)):
+        if art not in (20, 21):
+            continue
+        start = int((at + 0.009) * R)
+        duration = end - at
+        time = np.arange(int(duration * R)) / R
+        depth = (
+            [0.14, 0.08, 0.18, 0.07, 0.19][(i + channel * 2) % 5]
+            if art == 20
+            else [0.15, 0.105][channel]
+        )
+        wet[start : start + len(time)] = (
+            0.58
+            * depth
+            * np.interp(
+                time, [0, 0.017, 0.077, duration - 0.012, duration], [0, 0.4, 1, 1, 0]
+            )
+        )
+    signal = hp(dry + wet * hp(sustain, 140), 64)
+    amplify(name, ("6505mxr", "5150")[channel], channel, signal, R)
+
+
+def solo(g):
+    return mix(g.copy(), np.zeros(len(g)), np.zeros_like(g))
+
+
 if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(sample, tracks))
@@ -202,4 +256,8 @@ if __name__ == "__main__":
             )
         )
 
-    sf.write("breakdown-14.wav", mix(guitars(), bass(), kit()), R, subtype="PCM_24")
+        list(pool.map(loose_mutes, (0, 1)))
+    b, d = bass(), kit()
+    for take, g in [(14, guitars()), (15, guitars(looser=True))]:
+        sf.write(f"take{take}-guitars.wav", solo(g), R, subtype="PCM_24")
+        sf.write(f"breakdown-{take}.wav", mix(g, b, d), R, subtype="PCM_24")

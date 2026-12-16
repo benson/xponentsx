@@ -1,10 +1,22 @@
 # xPONENTSx • breakdown
 
+[Take 15](breakdown-15.flac) keeps the same notes, timing, drums and bass as take 14. On the two rhythm guitars a small amount of the matching sustained downstroke or upstroke comes through each mute before the amp. The amount changes with the stroke. The amp input has less sub-bass and the guitar EQ favors the pick around 4 kHz over the fizz above it.
+
+[Matched guitar comparison](guitars-14-15.mp3) plays 11.80–19.60 from [take 14](guitars-14.mp3) followed by [take 15](guitars-15.mp3) at 0:08. Both excerpts measure −15 LUFS. These are direct guitar renders, including the quieter third part.
+
+### Listening notes
+
+I used the passage from 1:18 to 1:25 of [Division of Mind’s Monomanic](https://bbbrecords.bandcamp.com/track/monomanic) for comparison with 11.93–19.16 seconds of each take. I separated all three mixes with the six-source Demucs model and checked the finding against the stereo difference signal of the original records and the direct guitar renders. Separation leaves some bleed. The passages differ in rhythm and the numbers describe these excerpts only.
+
+The pick sound faded into a low thump on take 14. To check that impression, I measured the guitar stem’s stereo RMS in 10 ms windows after a third-order Butterworth bandpass from 1.9 to 4.7 kHz. The difference between the 90th and 10th percentile levels was 6.5 dB on Monomanic, 12.9 dB on take 14 and 6.8 dB on take 15. The direct guitar renders measured 11.3 and 6.1 dB respectively. The reference still has more variation in the pick scrape from stroke to stroke.
+
+### Previous takes
+
 [Take 14](breakdown-14.flac) is a 22.8-second instrumental study, separate from the EP. The four opening bars push forward before a fill and a ride bell lead into two bars at about 66 BPM. Two rhythm guitars use separate patches, picking directions, voicings and releases. A quieter third guitar holds chords over the mutes. The bass sustains across groups of pick strokes. The kit has a separate room pass.
 
 [Matched comparison](comparison-11-14.mp3) plays [take 11](breakdown-11.flac) first and take 14 at 0:24. Both measure −15.1 LUFS. Take 14 keeps the same riff and timing, releases each bass note before the next attack and uses fixed output gain. The kick, snare, toms and bass have individual dynamics processing.
 
-The score and renderer produce take 14. The earlier versions are at 22a24d2 for take 11 and 43e0b3c for [take 5](breakdown.flac). The [first comparison](comparison.mp3) switches from take 5 to take 11 at 0:22.
+The earlier versions are at 22a24d2 for take 11 and 43e0b3c for [take 5](breakdown.flac). The [first comparison](comparison.mp3) switches from take 5 to take 11 at 0:22.
 
 ## Recording credits
 
@@ -12,7 +24,7 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The renderer writes the nine MIDI parts, logs, dry tracks, amp outputs and 24-bit stereo master there. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The renderer writes nine original MIDI parts and two alternate guitar performances, logs, dry tracks, amp outputs, isolated guitars and both 24-bit stereo masters there. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py

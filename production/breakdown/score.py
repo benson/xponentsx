@@ -29,10 +29,10 @@ class Part:
     def bend(self, t, n):
         self.events.append((t, m.Message("pitchwheel", pitch=int(n))))
 
-    def save(self, end=DURATION):
+    def save(self, end=DURATION, name=None):
         self.cc(end, 1, 0)
         # Speed up the string parts before varispeed tuning in the amp chain.
-        rate = 11 / 12 if self in parts or self == overdub else 1
+        rate = 11 / 12 if self.name in ("left", "right", "texture", "bass") else 1
         mid = m.MidiFile(type=0, ticks_per_beat=5000)
         track = m.MidiTrack()
         mid.tracks.append(track)
@@ -44,7 +44,7 @@ class Part:
         track.append(
             m.MetaMessage("end_of_track", time=max(0, round(end * 10000) - t0))
         )
-        mid.save(self.name + ".mid")
+        mid.save((name or self.name) + ".mid")
 
 
 rng = random.Random(22007)
