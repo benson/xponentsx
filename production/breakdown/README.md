@@ -1,5 +1,11 @@
 # xPONENTSx • breakdown
 
+[Take 21](breakdown-21.flac) keeps the 80 BPM pulse. The kick leaves room for the backbeat in the first four bars. The right guitarist holds through several runs that the left keeps picking. The two players trade the lead into each phrase. The guitar render carries the slides and bend returns through to the end of each stroke. The mix brings up the drum room microphones and eases off the kick click.
+
+[Volume-matched comparison](groove-20-21.mp3) starts with take 20 and switches to [take 21](breakdown-21.mp3) at 0:22. Both excerpts measure −17.5 LUFS. In take 20 all 60 pitched attacks on the left guitar fell within 12 ms of a kick trigger and all 61 kicks used the hardest velocity layer. Take 21 has 52 kicks, with 34 in that layer. The kit rotates between multiple recordings within each layer.
+
+### Earlier groove tests
+
 [Take 20](breakdown-20.flac) is in 4/4 at 80 BPM. The cymbals mark the quarters, with the snare on two and four until the half-time section at 0:12.29. The kick and guitar accents use straight sixteenths. The pick scrape floats over the fill.
 
 [Take 19](breakdown-19.mp3) keeps take 18’s syncopation at the same steady 80 BPM. In take 18 the six measures run at 83.0, 84.2, 85.6, 77.6, 67.4 and 65.4 BPM.
@@ -38,13 +44,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 20.
+Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 21.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py

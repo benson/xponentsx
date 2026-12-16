@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["numpy==2.4.6", "scipy==1.17.1", "mido==1.3.3", "pedalboard==0.9.26", "soundfile==0.14.0"]
 # ///
-"""Take 20. Run after render.py in the same scratch directory."""
+"""Take 21. Run after render.py in the same scratch directory."""
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -40,15 +40,13 @@ def bank(part, open_strings):
         p.note(
             last - 0.034, 0.018, art - 3 if open_strings and art in [20, 21] else art
         )
-        for t, m in part.events:
-            if (m.type == "control_change" and abs(t - at + 0.04) < 0.002) or (
-                m.type == "pitchwheel" and at - 0.004 <= t < at + 0.12
-            ):
+        # Keep every control with the stroke that generated it, including
+        # returns from bends that fall near the next pick.
+        start = part.strokes[i][2]
+        end = part.strokes[i + 1][2] if i + 1 < len(chords) else len(part.events)
+        for t, m in part.events[start:end]:
+            if m.type in ("control_change", "pitchwheel"):
                 p.events.append((last + t - at, m))
-        if art == 10:
-            for t, m in part.events:
-                if m.type == "pitchwheel" and at + 0.12 <= t < at + 0.5:
-                    p.events.append((last + t - at, m))
         for t, key, v in notes:
             p.note(last + t - at, 1.02 if i < len(chords) - 1 else 4.1, key, v)
         last += 1.52
@@ -94,35 +92,7 @@ def material(j, op=False):
 
 
 def rhythm(j):
-    kicks = [t for t, m in sc.kick.events if m.type == "note_on"]
-    times = []
-    for i, (t, art, notes) in enumerate(groups(sc.parts[j])):
-        k = min(kicks, key=lambda x: abs(t - x))
-        base = k if abs(k - t) < 0.07 else t + [0.021, 0.014][j]
-        # Let the two hands lead into the fast runs, then lean back into the slower riff.
-        if i in (8, 29):
-            base = (
-                min(
-                    (at for at, msg in sc.snare.events if msg.type == "note_on"),
-                    key=lambda x: abs(t - x),
-                )
-                - 0.015
-            )
-        offset = (-0.004 if j == 0 else 0.004) + (0.004 if art == 21 else 0)
-        pull = 0.25 if i < 41 else 0.18
-        if i in (3, 4, 5, 24, 25, 26):
-            offset -= 0.005
-        if i in (41, 51, 60):
-            offset -= 0.003
-        if i in (44, 49, 54, 55, 56, 57):
-            offset += 0.002
-        times.append(
-            (1 - pull) * base
-            + pull * (t + [0.021, 0.014][j])
-            + offset
-            + 0.003 * np.sin(i * 1.76 + j)
-        )
-    return times + [sc.DURATION]
+    return [at for at, _, _ in groups(sc.parts[j])] + [sc.DURATION]
 
 
 def play_channel(j):
@@ -130,22 +100,21 @@ def play_channel(j):
     loose = np.zeros_like(dry)
     starts = rhythm(j)
     for i, (stroke, ring) in enumerate(zip(material(j), material(j, True))):
-        _, art, _notes, x, d = stroke
+        _, art, notes, x, d = stroke
         begin, end = starts[i : i + 2]
-        # Leave the drum fill, scrape and half-time snare clear.
-        if i == 39:
-            end = begin + [0.32, 0.38][j]
-        if i == 40:
-            end = begin + [0.54, 0.56][j]
-        if i == 46:
-            end = begin + [0.48, 0.506][j]
+        pos, length, _ = sc.parts[j].strokes[i]
+        # Use the scored release, with room for the next pick to overlap.
         fast = end - begin < 0.24
-        join = 0.035 if fast else 0.051
-        stop = end - [0.005, -0.006][j]
-        if art in (17, 23) and i in (2, 8, 14, 23, 29, 35, 44, 50, 54, 57):
-            stop -= 0.019 if j == 0 else 0.009
-        if art in (20, 21) and not fast:
-            stop -= 0.015 if j else 0.022
+        stop = min(begin + length, end + 0.012)
+        join = (0.033 if fast else 0.054) if art in (20, 21) else 0.044
+        if pos == 58:
+            stop = begin + 0.20
+        elif art == 8:
+            stop = end - 0.058
+        elif pos == 71:
+            stop = begin + 0.154
+        elif pos == 96:
+            stop = end
         # Overlap decay with the next pick, before both go into the same amp.
         a = round(begin * R) - 48 * d
         b = min(round((stop + join) * R), len(dry))
@@ -162,19 +131,17 @@ def play_channel(j):
         )
         wave = x[: b - a]
         # Slide between fretted chords, leaving open-string attacks alone.
-        if i in (6, 7, 27, 28, 49) and j == 0:
-            interval = {6: -1, 7: -2, 27: -1, 28: -2, 49: -2}[i]
+        if pos in (8, 10, 40, 42, 76) and j == 0:
+            interval = -1 if pos in (8, 40) else -2
             sweep = np.clip((t - stop + 0.058) / 0.052, 0, 1)
             step = 2 ** (interval * (sweep * sweep * (3 - 2 * sweep)) / 12)
             wave = np.interp(np.cumsum(step) - 1, np.arange(len(x)), x)
         dry[a:b] += wave * env
         if art in (20, 21):
             y, delay = ring[-2:]
-            depth = (
-                [0.14, 0.08, 0.18, 0.07, 0.19][(i + j * 2) % 5]
-                if art == 20
-                else [0.15, 0.105][j]
-            )
+            depth = 0.075 + 0.16 * np.clip((notes[0][2] - 88) / 38, 0, 1)
+            if art == 21:
+                depth *= 0.7
             a = round(begin * R) - delay * 48
             t = np.arange(a, b) / R
             env = np.interp(
@@ -195,5 +162,5 @@ if __name__ == "__main__":
         list(pool.map(make, [(0, False), (1, False), (0, True), (1, True)]))
         list(pool.map(play_channel, range(2)))
     guitars = r.guitars(looser=True, prefix="timed-", texture="timed-texture")
-    sf.write("take20-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
-    sf.write("breakdown-20.wav", r.mix(guitars, r.bass(), r.kit()), R, subtype="PCM_24")
+    sf.write("take21-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
+    sf.write("breakdown-21.wav", r.mix(guitars, r.bass(), r.kit()), R, subtype="PCM_24")

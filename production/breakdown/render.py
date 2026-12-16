@@ -16,7 +16,7 @@ import pedalboard as pb
 import soundfile as sf
 from scipy import signal as sg
 
-from score import DURATION, parts, snare, tracks
+from score import DURATION, parts, snare, times, tracks
 
 lib = Path(
     os.environ.get("XP_INSTRUMENTS", Path.home() / "Library/Caches/xponentsx")
@@ -135,8 +135,8 @@ def compress_drum(x, level, threshold, release):
 
 
 def kit():
-    k = eq(eq(eq(hp(read("kick"), 36), 305, 1.2, -5), 3640, 1.25, 8.7), 83, 1.45, 3.4)
-    k = compress_drum(k, 0.113, -9, 112)
+    k = eq(eq(eq(hp(read("kick"), 36), 305, 1.2, -5), 3640, 1.25, 5.5), 83, 1.45, 3.4)
+    k = compress_drum(k, 0.104, -9, 112)
     s = read("snare")
     for at, m in snare.events:
         if m.type == "note_on" and m.velocity < 85:
@@ -145,12 +145,16 @@ def kit():
                 np.arange(7900), [0, 390, 5300, 7899], [1, 0.29, 0.29, 1]
             )[:, None]
     s = compress_drum(
-        eq(eq(eq(s, 525, 2, -4.5), 4950, 1.1, 5.75), 205, 4, 2.7), 0.063, -11, 142
+        eq(eq(eq(s, 525, 2, -4.5), 4950, 1.1, 4.0), 205, 4, 3.6), 0.059, -11, 142
     )
     t = compress_drum(eq(read("toms"), 2750, 1, 4.5), 0.027, -12, 134)
-    cym = norm(hp(read("metal"), 570), 0.041)
-    air = norm(hp(read("ambient"), 138), 0.036)
-    return room(k + s + t, 0.135, 0.26) + air + cym
+    # Pull back the floor tom only on the closing crash.
+    end = round(times[-1] * R)
+    t[end - 2400 : end - 480] *= np.linspace(1, 0.63, 1920)[:, None]
+    t[end - 480 :] *= 0.63
+    cym = norm(hp(read("metal"), 570), 0.043)
+    air = norm(hp(read("ambient"), 138), 0.058)
+    return room(k + s + t, 0.10, 0.26) + air + cym
 
 
 def guitars(looser=False, *, prefix=None, texture="textureamp"):
@@ -167,11 +171,11 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
         z = eq(eq(z, 825, 1, -1.8), 3300, 1.4, 1.6)
         gs.append(norm(z))
     g = np.stack(gs, axis=1)
-    extra = norm(lp(hp(cab(read(texture), "2xV30"), 145), 4900), 0.267)
-    g = room(g * 0.91 + g[:, ::-1] * 0.09 + extra[:, None], 0.149, 0.215)
+    extra = norm(lp(hp(cab(read(texture), "2xV30"), 145), 4900), 0.19)
+    g = room(g * 0.91 + g[:, ::-1] * 0.09 + extra[:, None], 0.119, 0.215)
     if looser:
-        z = eq(eq(eq(g, 110, 1.7, 2.6), 710, 1.05, -3.8), 3430, 2, -1.3)
-        return eq(eq(z, 4080, 3.8, 3.6), 5450, 3.3, -5.5)
+        z = eq(eq(eq(g, 110, 1.7, 2.6), 710, 1.05, -1.8), 3430, 2, -1.3)
+        return eq(eq(z, 4080, 3.8, 2.4), 5450, 3.3, -5.5)
     return eq(eq(eq(g, 110, 1.7, 2.3), 785, 1.15, -1.9), 3430, 2, -1.3)
 
 
@@ -182,7 +186,7 @@ def bass():
     # Oversample the driven channel, keeping a separate clean low end.
     grit = sg.resample_poly(np.tanh(sg.resample_poly(grit, 3, 1) * 22), 1, 3)
     grit = lp(eq(grit, 750, 1.6, -3.2), 3120)
-    y = norm(eq(clean, 98, 1.25, 3)) + 0.55 * norm(grit)
+    y = norm(eq(clean, 98, 1.25, 3)) + 0.69 * norm(grit)
     return norm(comp(y * 0.13, -19, 3.2, 19, 180))
 
 
@@ -207,7 +211,7 @@ def mix(g, b, d):
         ],
         [1, 1, 1.14, 1.11, 1, 1, 0.82, 0.62, 0.67, 1.025, 1.025, 0.94, 0.54],
     )[:, None]
-    x = g * 0.1994 + b[:, None] * 0.13054 + d[: len(g)] * 1.029
+    x = g * 0.198 + b[:, None] * 0.127 + d[: len(g)] * 1.029
     x = hp(eq(x, 335, 1.6, -1.8), 34)
     x[:8200] = 0
     x[8200:11100] *= np.linspace(0, 1, 2900)[:, None]

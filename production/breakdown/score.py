@@ -14,6 +14,7 @@ class Part:
     def __init__(self, name):
         self.name = name
         self.events = []
+        self.strokes = []
 
     def note(self, start, length, n, v=120):
         self.events.extend(
@@ -58,26 +59,40 @@ def seconds(pos):
     return times[j] + (pos - j * 16) * (times[j + 1] - times[j]) / 16
 
 
+# Each quarter has a small shared push or pull, in ms. Bar lines stay put.
+pocket = [
+    0,
+    6,
+    -3,
+    5,
+    0,
+    9,
+    3,
+    -4,
+    0,
+    4,
+    -6,
+    3,
+    0,
+    5,
+    -2,
+    -8,
+    0,
+    8,
+    10,
+    4,
+    0,
+    5,
+    12,
+    -4,
+    0,
+]
+
+
 def groove(pos):
-    pulse = [
-        0,
-        0.007,
-        -0.003,
-        0.011,
-        0.013,
-        0.014,
-        0.001,
-        0.008,
-        -0.006,
-        0.004,
-        -0.005,
-        0.003,
-        0.007,
-        0.012,
-        0.002,
-        0.005,
-    ]
-    return seconds(pos) + pulse[int(pos) % 16] * 0.3
+    beat, frac = divmod(pos, 4)
+    i = min(23, int(beat))
+    return seconds(pos) + (pocket[i] + (pocket[i + 1] - pocket[i]) * frac / 4) / 1000
 
 
 parts = [Part(k) for k in ("left", "right", "bass")]
@@ -93,7 +108,6 @@ for drums in [kick, snare, metal, toms]:
     drums.cc(0.005, 46, 0)
 
 
-snare.bend(0.006, -4780)
 for j, p in enumerate(parts):
     if j == 1:
         p.cc(0.005, 23, 96)
@@ -115,12 +129,75 @@ def hit(pos, note, vel=120, lag=0):
     drums.note(groove(pos) + vary(-0.006, 0.005) + lag, 0.14, note, vel + vary(-6, 4))
 
 
-def play(pos, k, length, art=17, vel=124, voicing=7, bass=True):
+# Right foot accents and quieter left-foot answers. Leave space under the
+# backbeat, then put the feet in unison with the strings on the breakdown.
+# fmt: off
+feet = [
+    [(0,125),(2,104),(5,94),(6,116),(8,125),(10,97),(14,111),(15,85)],
+    [(0,126),(1,84),(2,107),(6,115),(7,98),(8,120),(11,83),(14,117)],
+    [(0,124),(2,92),(5,112),(7,88),(8,124),(10,109),(13,83),(14,114),(15,97)],
+    [(0,126),(1,96),(2,108),(4,118),(6,91),(8,123),(10,111)],
+    [(0,126),(1,96),(2,117),(4,123),(6,119),(7,91),(10,116),(11,97),(12,125),(14,108)],
+    [(0,126),(1,93),(2,120),(4,113),(6,126),(10,107),(12,120),(14,118),(15,100)],
+]
+for bar, pattern in enumerate(feet):
+    for step, strength in pattern:
+        hit(16 * bar + step, 35 if step%2 else 36, strength)
+
+# Stickings at eighth-note intervals. Swap hats for ride on the repeat.
+cymbals = [
+    [(49,125),(46,78),(46,112),(46,65),(57,124),(46,88),(46,112),(46,74)],
+    [(49,123),(46,86),(46,102),(46,76),(46,117),(42,67),(46,113),(46,86)],
+    [(57,127),(51,76),(53,114),(51,83),(51,108),(51,73),(53,115),(51,92)],
+    [(52,126),(51,78),(53,111),(51,84),(57,123)],
+    [(57,127),None,(52,116),None,(52,127),(51,62),(52,113)],
+    [(49,126),None,(52,106),None,(52,124),None,(57,119)],
+]
+for bar, pattern in enumerate(cymbals):
+    for eighth, strike in enumerate(pattern):
+        if strike:
+            hit(bar*16+eighth*2,*strike)
+for pos, strength, lag in [
+    (4,122,8),(12,118,11),(20,125,6),(28,114,10),
+    (36,120,9),(44,125,6),(52,126,8),(72,126,12),(88,124,10)
+]:
+    hit(pos,38,strength,lag/1000)
+for pos, strength in [(11,55),(13,49),(19,50),(27,72),(43,63),(45,47),(83,53)]:
+    hit(pos,38,strength)
+
+# Ease off on return strokes, especially the pickups into the next bar.
+light = {
+    2:16, 5:14, 6:6, 7:20, 10:9, 14:5, 15:19, 17:18, 18:6, 23:16,
+    26:13, 34:23, 37:11, 38:18, 39:9, 42:9, 47:14, 49:19, 50:4,
+    54:6, 55:14, 58:12, 65:11, 66:6, 71:18, 75:11, 78:4, 81:15, 90:7, 95:8,
+}
+
+# fmt: on
+
+
+def play(pos, k, beats, attack=17, vel=124, voicing=7, bass=True):
     for j, p in enumerate(parts):
         if j == 2 and not bass:
             continue
+        length, art = beats, attack
         isbass = j == 2
-        start = groove(pos) + vary(-0.004, 0.006) + [-0.021, -0.014, 0.001][j]
+        start = groove(pos) + vary(-0.005, 0.005)
+        # One player holds the root under the other player’s squeal.
+        if j == 0 and pos == 28:
+            art = 17
+        if isbass:
+            start += 0.003 if pos % 4 == 0 else -0.002
+        else:
+            # The left leads the pickup, the right pushes the return riff.
+            lead = (-5, 4, 7, -4, 6, -4, 0)[int(pos // 16)]
+            start += (lead if j == 0 else -lead) / 1000
+            if art == 21:
+                start += 0.003
+            if j == 1 and pos in (6, 7, 26, 49, 75):
+                continue
+            if j == 1 and pos in (5, 24, 48, 74):
+                length = {5: 2.94, 24: 3.92, 48: 1.92, 74: 1.93}[pos]
+                art = 17 if pos in (5, 24) else 20
         duration = seconds(pos + length) - seconds(pos)
         if art in (17, 18):
             duration += 0.042 if j == 1 else 0.024
@@ -141,15 +218,18 @@ def play(pos, k, length, art=17, vel=124, voicing=7, bass=True):
                 continue
             if pos in (10 + 64, 10 + 80):
                 duration *= 1.2
-        if j == 1 and pos == 86:
-            start += 0.011
+        if not isbass:
+            p.strokes.append((pos, duration, len(p.events)))
         if pos in (4 + 16, 4 + 48, 68, 84) and j == 1:
             p.bend(start + 0.024, -1750)
-            p.bend(start + 0.092, -370)
-            p.bend(start + duration - 0.021, -1620)
+            for step in range(1, 6):
+                p.bend(start + 0.024 + step * 0.0136, -1750 + 276 * step)
+            for step in range(1, 8):
+                p.bend(start + 0.13 + (duration - 0.17) * step / 7, -370 - 180 * step)
         if pos in (24, 56) and j == 1:
             start += 0.008
-        if not isbass and pos in (12, 44, 78):
+        if j == 0 and pos in (12, 44, 78):
+            start -= 0.009
             p.cc(start - 0.037, 26, 8)
         if not isbass and art in (20, 21, 17) and pos not in (20, 52, 68, 84):
             tuning = [-1900, -1590][j] + vary(-155, 155)
@@ -159,19 +239,36 @@ def play(pos, k, length, art=17, vel=124, voicing=7, bass=True):
         switch = art if not isbass else (25 if art in [21, 18] else 24)
         if j == 0 and pos in (12, 44, 78):
             switch = 23
-            start -= 0.018
+        if isbass and pos == 30:
+            for n in range(13):
+                p.bend(start + 0.16 + n * 0.015, -1710 - 42 * n * n)
+            p.bend(seconds(32) - 0.006, -1710)
         if not isbass and art in (20, 21):
             p.cc(start - 0.04, 22, round(vary(79, 124)))
         p.note(start - 0.034, 0.018, switch)
-        key = 35 if isbass and art == 10 else 35 + k
+        key = 35 if pos == 28 and j != 1 else 35 + k
         interval = voicing
-        if j == 1 and pos == 27:
-            key += 12
-        if j == 1 and pos in (40, 42, 44, 92, 94):
+        if j == 1 and pos in (40, 42, 44, 92):
             key += 7
             interval = 5
 
-        v = vel + vary(-8, 3) - (6 if art == 21 else 0)
+        v = vel + vary(-6, 3) - (5 if art == 21 else 0) - light.get(pos, 0)
+        if j == 1 and pos in (5, 24, 48, 74):
+            v = 122
+        if isbass and pos in (5, 14, 22, 37, 46, 54, 70):
+            v = 117
+        if isbass:
+            v -= {
+                10: 9,
+                17: 11,
+                26: 16,
+                42: 11,
+                49: 7,
+                58: 9,
+                75: 10,
+                82: 7,
+                95: 6,
+            }.get(pos, 0)
         p.note(start, duration * vary(0.96, 1.038), key, v)
         if (
             not isbass
@@ -197,39 +294,7 @@ for i in range(2):
     base = 32 * i
     for n in (0, 16):
         q = base + n
-        for j in range(0, 16, 2):
-            if q == 48 and j >= 10:
-                continue
-            hit(
-                q + j,
-                {
-                    0: [49, 46, 46, 46, 57, 46, 46, 46],
-                    16: [52, 46, 52, 46, 49, 46, 46, 46],
-                    32: [57, 51, 53, 51, 49, 51, 57, 51],
-                    48: [52, 46, 52, 46, 57],
-                }[q][j // 2],
-                125 if j % 4 == 0 else 78,
-            )
-        for j in [4, 12]:
-            if q == 48 and j == 12:
-                continue
-            hit(q + j, 38, 124, 0.006)
-        if q == 0:
-            hit(11.1, 38, 65)
-            hit(13, 38, 54)
-        if q == 16:
-            hit(19, 38, 56)
-            hit(27.12, 38, 79)
-        if q == 32:
-            hit(42.96, 38, 68)
-            hit(45.25, 38, 61)
         if n == 0:
-            for j in (0, 2, 4, 5, 6, 7, 8, 10, 12, 14, 15):
-                hit(
-                    q + j,
-                    35 if j in [5, 7, 15] else 36,
-                    121 if j % 2 == 0 else 111,
-                )
             play(q, 0, 1.84, 20)
             play(q + 2, 0, 1.8, 20)
             play(q + 4, 1, 0.91)
@@ -242,14 +307,6 @@ for i in range(2):
             play(q + 14, 0, 0.96, 20)
             play(q + 15, 0, 0.9, 21)
         else:
-            for j in (0, 1, 2, 4, 6, 7, 8, 10, 12, 14, 15):
-                if q == 48 and j > 10:
-                    continue
-                hit(
-                    q + j,
-                    35 if j in [1, 7, 15] else 36,
-                    122 if j % 2 == 0 else 113,
-                )
             play(q, 0, 0.91, 20)
             play(q + 1, 0, 0.94, 21)
             play(q + 2, 0, 1.92, 17)
@@ -274,25 +331,6 @@ for i in range(2):
                 hit(q + 14, 53, 125)
                 play(q + 12.71, 0, 2.19, 8, 109, 0, False)
 for q in [64, 80]:
-    for j in [0, 4, 8, 12]:
-        hit(
-            q + j,
-            [57, 49, 52, 57, 49, 52, 57, 52][(q + j - 64) // 4],
-            106 if j == 4 else 123,
-        )
-        if j == 0:
-            hit(q + j + 0.03, 52, 115)
-        if j != 12:
-            hit(q + j + 2, 46, 78)
-    hit(q + 8, 38, 124, 0.006)
-    for j in (0, 1, 2, 4, 6, 7, 10, 11, 12, 14, 15):
-        if (q == 64 and j == 15) or (q == 80 and j in (7, 11)):
-            continue
-        hit(
-            q + j,
-            35 if j in [1, 7, 11, 15] else 36,
-            112 if j in [1, 7, 11] else 125,
-        )
     play(q, 0, 0.87, 20)
     play(q + 1, 0, 0.88, 21)
     play(q + 2, 0, 1.81, 20)
@@ -320,7 +358,6 @@ for q in [64, 80]:
         hit(q + 14, 38, 119)
         hit(q + 15, 38, 125)
 hit(96, 49, 126)
-hit(96.04, 57, 120)
 hit(96, 36, 126)
 hit(96, 41, 120)
 play(96, 0, 14.6, 17, 126)
@@ -384,7 +421,7 @@ wash(12, 13.94, 17, [43, 48], 123)
 wash(16, 19.83, 17, [35, 42], 121)
 wash(20, 21.9, 17, [36, 42], 121)
 wash(24, 28, 17, [35, 42], 121)
-wash(28, 30, 17, [38, 45], 120)
+wash(28, 30, 17, [35, 42], 120)
 wash(30, 31.55, 28, [42], 124)
 wash(32, 35.87, 17, [35, 42], 124)
 wash(36, 36.8, 17, [36, 43], 119)
@@ -393,11 +430,11 @@ wash(44, 45.87, 17, [43, 48], 122)
 wash(48, 51.95, 17, [35, 42], 121)
 wash(52, 53.96, 17, [36, 42], 121)
 wash(56, 58.7, 17, [35, 42], 121)
-wash(60, 62, 28, [47], 121)
+
 for q in [64, 80]:
     wash(q, q + 3.86, 17, [35, 42], 125)
     wash(q + 4, q + 5.91, 17, [36, 42], 124)
-    wash(q + 6, q + 8.24 if q == 64 else q + 9.9, 17, [35, 42], 123)
+    wash(q + 6, q + 7.74 if q == 64 else q + 9.9, 17, [35, 42], 123)
     wash(q + 10, q + 11.85, 17, [35, 42 if q == 64 else 41], 121)
     wash(q + 12, q + 13.92, 17, [38, 45], 120)
     wash(q + 14, q + 15.81, 17, [36, 43], 120)
