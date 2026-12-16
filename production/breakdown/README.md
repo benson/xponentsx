@@ -1,5 +1,24 @@
 # xPONENTSx • breakdown
 
+[Take 35](breakdown-35.mp3) · [Lossless](breakdown-35.flac) · [Guitars](guitars-35.mp3) · [Bass](bass-35.mp3) · [Drums](kit-35.mp3)
+
+[Matched comparison](comparison-34-35.mp3) plays take 34 first and switches to 35 at 0:15. Each half uses 0:00–0:07.50 and 0:09.18–0:16.68 from the study and measures −15.0 LUFS after encoding. The full take is 31.35 seconds, with the same eight bars and ringing chord. The solo prints have their own playback levels.
+
+### What changed
+
+I compared six variations against the second tracks in the take 24 table. I used 20 seconds each of Paid In Blood, Mindless Obliteration, D.O.M., Abhorrent Form and Wish Death, plus the last 15 seconds of Suffer Alone from the listed offset. I listened to the released mixes and estimated parts from six-source Demucs. Some bleed remains in those parts. No reference audio went into the recording.
+
+- At 0:02.2 the bass follows the guitars down a fret in one stroke. Its strongest low harmonic now falls from about 70 to 66 Hz. It used to hang near 71 Hz through the change. Three bass entrances shifted by 3–8 ms. Lower compression and gentler ducking under each kick leave more of the note audible.
+- The bass rotates through neighboring low-string recordings, with pick pressure and damping tied to the previous stroke and the next fret. Of the 1,378 possible pairs of bass attacks, 88 had very similar high-frequency waveforms in take 34 and 20 do in take 35. I compared 7,000 samples per attack at 48 kHz after a 1 kHz high-pass, counting normalized cross-correlation above 0.95 within ±5 ms. This measures repetition. Realism still needs a listening comparison.
+- The two guitars have less preamp saturation, with the treble following the clean pick attack. The right cabinet blends a second mic angle. Short wound-string noises follow position changes, and the second descending slide at 0:08.5 has a different approach.
+- All 146 drum strokes retain their original timing and velocities. The close snare gives way to the drum body, especially on the loud accents. The kick and toms include spill from the bottom snare mic recorded on the same strikes. A short compressed room sound brings the players together. Listen through the stop at 0:10 and the descent at 0:23.5.
+
+### Checks
+
+Across the first 24 seconds the stereo mix gained body at 100–260 Hz. The RMS level in that band relative to the whole mix went from −7.1 to −5.4 dB using a forward and reverse third-order Butterworth bandpass. The six reference excerpts spanned −5.4 to −4.1 dB. The 14 drum tracks summed to within 0.000001 of the drum bus. The lossless master matches the 24-bit render. The full MP3 measures −10.9 LUFS and −1.0 dBTP. The sustained guitar and the most exposed bass attacks still reveal the limited source recordings.
+
+### Previous take
+
 [Take 34](breakdown-34.mp3) keeps the eight bars, pitches, beat and 31.35-second length of take 33. [Lossless mix](breakdown-34.flac) · [Kit](kit-34.mp3) · [Guitars](guitars-34.mp3) · [Bass](bass-34.mp3)
 
 [Matched comparison](comparison-33-34.mp3) switches at 0:15. Both halves play 0:04.90–0:12.40 and 0:16.94–0:24.44, each at −15 LUFS after MP3 encoding.
@@ -263,7 +282,7 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders the sustained guitar one string at a time. For older source versions use 3fbc897 for take 33, b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the sustained guitar one string at a time. For older source versions use 661a520 for take 34, 3fbc897 for take 33, b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py

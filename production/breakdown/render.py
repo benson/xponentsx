@@ -79,7 +79,7 @@ def amplify(name, model, ch, y, s):
     if name.startswith("timed-"):
         y = hp(y, 105 if ch == 0 else 89)
         y = eq(y, 1120 if ch == 0 else 910, 1.2, 3 if ch == 0 else 1.6)
-        y = norm(y, 0.0058 if ch == 0 else 0.0056)
+        y = norm(y, 0.0034 if ch == 0 else 0.00295)
     else:
         y = norm(y, 0.010 if ch == 0 else 0.012)
     sf.write(name + "di.wav", y, s, subtype="FLOAT")
@@ -174,6 +174,9 @@ def shells(snare_speed=1.164, kick_speed=0.858):
         far = np.stack([mic("AmbL"), mic("AmbR")], axis=1)
         overhead = np.stack([mic("OHL"), mic("OHR")], axis=1)
         far += (12 if piece == "Snare" else 36) * hp(overhead, 295)
+        if piece != "Snare":
+            # Carry the same pedal stroke through the underside mic.
+            far -= 78 * hp(mic("Snare_bottom"), 830)[:, None]
         x = np.column_stack([close, far])
         return sg.resample_poly(x, 160, round(147 * speed), axis=0)
 
@@ -250,7 +253,7 @@ def kit_voices():
         # All channels from the same strike, with their original time of flight.
         labels = ["OHL", "OHR", "AmbL", "AmbR"]
         if name.startswith("Tom"):
-            labels.append(name)
+            labels.extend([name, "Snare_bottom"])
         elif name.startswith("Hihat"):
             labels.append("Hihat")
         elif name.startswith("Ride"):
@@ -281,7 +284,12 @@ def kit_voices():
                 # Preserve the full low ring on the direct mic. Let the live room
                 # and overheads carry the stick through the fast descent.
                 body = eq(eq(hp(spot, 47), 380, 1.1, -4.8), 4130, 1, 6.2)
-                y = unit(body) + 0.42 * unit(hp(oh, 275)) + 0.44 * unit(hp(far, 108))
+                y = (
+                    unit(body)
+                    + 0.39 * unit(hp(oh, 275))
+                    + 0.55 * unit(hp(far, 108))
+                    - 0.102 * unit(hp(x[:, 5:6], 800))
+                )
                 if start > (times[-1] - 0.04) * R:
                     y *= 0.67
                 y *= (v / 124) ** 1.32
@@ -304,7 +312,7 @@ def kit_voices():
                 }[key]
                 touch = (oh[:7200].std() / (10 ** (typical / 20))) ** 0.35
                 y = unit(y) * touch
-                y = 0.70 * y + 0.30 * y.mean(1, keepdims=True)
+                y = 0.89 * y + 0.11 * y.mean(1, keepdims=True)
                 t = np.arange(len(y)) / R
                 rise = 6.3 if key == 52 else 4.9 if not pan else 2.4
                 y *= 10 ** (
@@ -329,12 +337,12 @@ def kit_voices():
         if is_tom:
             tracks[name] = part
         else:
-            tracks[name] = eq(hp(part, 560 if not hat else 725), 8700, 0.9, 4.5)
+            tracks[name] = eq(hp(part, 560 if not hat else 725), 8700, 0.9, 3.0)
     # Apply the same gain reduction across each family so the separate
     # prints add back to the exact bus, preserving quieter answers.
     for family, level, threshold, attack, release in [
-        (True, 0.069, -11, 12, 137),
-        (False, 0.095, -20, 8, 135),
+        (True, 0.080, -11, 12, 137),
+        (False, 0.082, -18, 10, 123),
     ]:
         keys = [n for n in tracks if n.startswith("Tom") == family]
         dry = sum(tracks[n] for n in keys)
@@ -350,9 +358,9 @@ def kit(*, kick_only=False, snare_only=False, stems=None):
     # Keep the beater and shell separate so the first low half-cycle
     # doesn't trigger compression on the beater attack.
     click = hp(k, 1250)
-    click = norm(comp(norm(eq(click, 3470, 1.4, 4.2), 0.027), -12, 2, 4.6, 58), 0.046)
-    body = lp(eq(eq(hp(k, 43), 320, 1.28, -7.4), 69, 3.35, 8.9), 1350)
-    body = norm(comp(norm(eq(body, 113, 1.8, 1.8), 0.11), -14, 2.3, 13, 94), 0.226)
+    click = norm(comp(norm(eq(click, 3470, 1.4, 4.2), 0.027), -12, 2, 4.6, 58), 0.041)
+    body = lp(eq(eq(hp(k, 43), 320, 1.28, -7.4), 69, 3.35, 7.5), 1350)
+    body = norm(comp(norm(eq(body, 117, 1.8, 3.5), 0.11), -14, 2.3, 13, 94), 0.21)
     # Saturate the shell independently, leaving the beater clear.
     punch = sg.resample_poly(
         np.tanh(3.7 * sg.resample_poly(body, 3, 1, axis=0)), 1, 3, axis=0
@@ -366,17 +374,21 @@ def kit(*, kick_only=False, snare_only=False, stems=None):
     kr = norm(comp(norm(hp(kr, 65), 0.1), -17, 3.8, 9, 114), 0.050)
     if kick_only:
         return k + kr
-    s = eq(eq(eq(hp(s, 105), 523, 2.3, 2.8), 4100, 0.89, 9.2), 247, 1.5, 1.4)
+    s = eq(eq(eq(hp(s, 105), 543, 1.6, -1.9), 4100, 0.89, 7.1), 247, 1.3, 5.4)
     # Bring out the upper head's natural ring behind the initial crack.
     ring = lp(hp(s, 475), 1200)
-    ring = norm(comp(norm(eq(ring, 880, 4, 4), 0.075), -28, 4, 1.4, 95), 0.024)
+    ring = norm(comp(norm(eq(ring, 880, 4, 4), 0.075), -28, 4, 1.4, 95), 0.012)
     # Parallel compression on the upper frequencies keeps the wires audible.
     wires = hp(s, 1950)
-    sustain = norm(comp(norm(wires, 0.06), -24, 5, 1.2, 72), 0.014)
+    sustain = norm(comp(norm(wires, 0.06), -24, 5, 1.2, 72), 0.010)
     s = drive(norm(comp(norm(s, 0.056), -15, 2.2, 8.5, 97), 0.126), 1.06)
+    # Keep the initial crack in the room. Ease the close mic back on
+    # full strokes without pulling down the ghost notes or wire decay.
+    hit = accents(snare, [0, 0.006, 0.056, 0.153], [0, 1, 1, 0], 0.006)
+    s *= 1 - 0.21 * hit[:, None]
     s += sustain + ring
-    sr = eq(hp(sr, 148), 820, 0.85, -1.5)
-    sr = norm(comp(norm(sr, 0.095), -21, 4.5, 4, 110), 0.049)
+    sr = eq(hp(sr, 148), 820, 0.85, -3.1)
+    sr = norm(comp(norm(sr, 0.095), -21, 4.5, 4, 110), 0.042)
     if snare_only:
         return s + sr
     voices = kit_voices()
@@ -385,7 +397,7 @@ def kit(*, kick_only=False, snare_only=False, stems=None):
     shell = k + s + t
     crushed = comp(lp(hp(sr + kr + shell * 0.48, 93), 6400), -32, 10, 5, 125)
     crushed = drive(norm(crushed, 0.113), 0.29)
-    shared = room(shell, 0.048, 0.33) - shell + norm(crushed, 0.055)
+    shared = room(shell, 0.037, 0.3) - shell + norm(crushed, 0.045)
     if stems is not None:
         stems.update({"Kick": k + kr, "Snare": s + sr, **voices, "Parallel": shared})
     return shell + sr + kr + cym + shared
@@ -416,12 +428,17 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
         # harder here and leave the attack on the main mic intelligible.
         dry = read(prefix + n + "di")
         pre = eq(hp(dry, 132), 840, 0.72, 3.5)
-        pushed = sg.resample_poly(pre, 4, 1) * 480
+        pushed = sg.resample_poly(pre, 4, 1) * 600
         dirt = np.tanh(pushed + 0.18) - np.tanh(0.18)
         dirt = sg.resample_poly(dirt, 1, 4)[: len(dry)]
         bottom = cab(hp(dirt, 92), "LR_Cap" if n == "right" else "LL_Cap")
-        z = hp(cab(y, cap), 84)
-        z += norm(lp(hp(bottom, 155), 5080), 0.34)
+        # On the lead side blend the off-axis mic on the same speaker.
+        # Both impulses peak at sample 32.
+        main = cab(y, cap)
+        if n == "right":
+            main = norm(0.64 * main + 0.36 * cab(y, "UR_Edge"))
+        z = hp(main, 84)
+        z += norm(lp(hp(bottom, 155), 5080), 0.245)
         z = eq(z, 4080, 2.8, 2.7 if n == "left" else 3.5)
         z = eq(eq(z, 305, 1.12, -6.3), 1850, 1.3, trim)
         # The driven amp flattens the level difference between return
@@ -462,8 +479,19 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
         lift = np.interp(
             energy / dry.std(),
             [0, 0.15, 0.52, 1, 1.8, 3.5],
-            [0.78, 0.83, 0.92, 1.0, 1.095, 1.16],
+            [0.68, 0.71, 0.87, 1.0, 1.14, 1.23],
         )
+        # The pick and the ringing chord have very different treble
+        # envelopes before the amp. Use the clean pickup to follow them.
+        edge = hp(dry, 1450)
+        pick = (
+            np.sqrt(uniform_filter1d(edge.astype(float) ** 2, round(R * 0.026)).clip(0))
+            / edge.std()
+        )
+        bite = np.interp(
+            pick, [0, 0.3, 0.65, 1.2, 2, 3.3], [-0.18, -0.13, -0.04, 0.05, 0.17, 0.26]
+        )
+        z += hp(z, 1270) * bite
         gs.append(norm(z * gain * lift))
     g = np.stack(gs, axis=1)
     extra = norm(lp(hp(cab(read(texture), "2xV30"), 180), 4700), 0.129)
@@ -487,10 +515,10 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
     for tap, gain in [(0.007, 0.057), (0.0135, -0.046), (0.023, 0.035)]:
         lag = round(tap * R)
         g[lag:] += gain * bleed[:-lag]
-    g = room(0.975 * g + 0.025 * g[:, ::-1] + extra[:, None], 0.18, 0.4)
-    g = eq(eq(g, 148, 1.72, 4.35), 655, 0.87, -1.7)
-    g = eq(eq(g, 3320, 2.8, -2.1), 5950, 1.65, -7.4)
-    g = eq(eq(g, 1060, 1.42, -0.8), 2220, 1.82, -2.25)
+    g = room(g + extra[:, None], 0.075, 0.32)
+    g = eq(eq(g, 148, 1.5, 4.9), 655, 0.87, -2.8)
+    g = eq(eq(g, 3320, 2.8, -2.1), 5950, 1.65, -5.9)
+    g = eq(eq(g, 1060, 1.42, -0.8), 2220, 1.82, -2.1)
     # Ease the cabinet resonance back between downstrokes.
     body = sg.sosfiltfilt(sg.butter(2, 320, fs=R, output="sos"), g, axis=0)
     weight = np.sqrt(
@@ -501,7 +529,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
     g += (
         body
         * np.interp(
-            weight / body.std(), [0.12, 0.48, 1.1, 1.7], [-0.08, -0.04, 0.018, 0.075]
+            weight / body.std(), [0.12, 0.48, 1.1, 1.7], [-0.30, -0.17, 0.05, 0.265]
         )[:, None]
     )
     return norm(g, 1.01)
@@ -531,16 +559,16 @@ def bass():
 
 def bass_amp(x, exercise=None):
     body = eq(lp(hp(x, 23), 210), 31, 1.8, 5)
-    body = norm(comp(norm(eq(body, 92, 1.28, 4.3), 0.13), -20, 4.3, 21, 115))
+    body = norm(comp(norm(eq(body, 105, 1.28, 2.7), 0.13), -15, 2.35, 28, 99))
     # Leave room for the first cycles of the kick. Keep the midrange
     # and the sound of the pick present throughout each hit.
     strike = accents(kick, [0, 0.01, 0.03, 0.066, 0.112], [0, 1, 1, 0.37, 0], 0.004)
     if exercise is not None:
         strike = 0
     low = sg.sosfiltfilt(sg.butter(2, 105, fs=R, output="sos"), body)
-    body -= low * 0.39 * strike
+    body -= low * 0.18 * strike
     # Blend the harmonics of the low strings under the existing pick channel.
-    body = norm(body)
+    body = norm(eq(body, 147, 1.06, 8.8))
     weight = sg.resample_poly(
         np.tanh(sg.resample_poly(body, 3, 1) * 1.45 + 0.29) - np.tanh(0.29), 1, 3
     )
@@ -579,7 +607,7 @@ def bass_amp(x, exercise=None):
     if exercise is not None:
         edge = 1
     return norm(
-        (body + 0.19 * weight + 0.25 * grit + 0.28 * stack + 0.071 * pick * edge)
+        (body + 0.18 * weight + 0.21 * grit + 0.31 * stack + 0.056 * pick * edge)
         * (1 + 0.12 * accent)
     )
 
@@ -643,14 +671,18 @@ def mix(g, b, d, *, knee=1.23):
         ]
     )
     b = b + hp(b, 520) * 0.62 * (bass_ride[:, 0] - 1)
-    x = g * strings * 0.205 + b[:, None] * 0.17 * bass_ride + d[: len(g)] * drums
+    x = g * strings * 0.269 + b[:, None] * 0.158 * bass_ride + d[: len(g)] * drums
     x = hp(eq(x, 340, 1.6, -1.4), 33)
-    x = room(x, 0.098, 0.38)
+    # A short compressed room return shared by the whole band.
+    ambience = room(x, 1, 0.24) - x
+    ambience = eq(lp(hp(ambience, 145), 4800), 620, 1, -2.9)
+    ambience = comp(norm(ambience, 0.095), -27, 5, 4, 92)
+    x += norm(ambience, 0.141 * x.std())
     x[:8200] = 0
     x[8200:11100] *= np.linspace(0, 1, 2900)[:, None]
     x[-104000:] *= np.cos(np.linspace(0, np.pi / 2, 104000))[:, None] ** 2
-    y = comp(x, -10, 1.8, 24, 125)
-    x = drive(0.35 * x + 0.65 * norm(y, x.std()), knee)
+    y = comp(x, -12, 2.2, 16, 96)
+    x = drive(0.23 * x + 0.77 * norm(y, x.std()), knee)
     return x * 0.86 / abs(x).max()
 
 

@@ -41,16 +41,39 @@ def recording(folder, art, n, take):
     return sf.read(folder / art / f"{key(n)}_{art}{take}.flac")
 
 
-def source(n, repeat, v):
-    # There are no picked D and Eb samples at the bottom of the range.
-    # Favor the heavy low string's C# over pitching down the next string.
-    target = 37 if n in (38, 39) else n
-    if target in (35, 36, 37) and repeat % 4 == 3 and v < 0.98:
-        target = {35: 36, 36: 37, 37: 36}[target]
-    if n == 35 and v < 0.83:
-        target = 36
-    order = (2, 1, 3, 1, 2, 3, 1) if n == 35 else (3, 1, 2, 1, 2, 3, 2)
-    return target, order[repeat % len(order)]
+def source(n, repeat):
+    # Cycle through neighboring positions on the low string. The library
+    # has no picked low D or Eb, so stay nearest the C# for those notes.
+    if n == 35:
+        deck = [
+            (35, 2),
+            (35, 1),
+            (36, 3),
+            (35, 3),
+            (37, 1),
+            (36, 2),
+            (35, 2),
+            (36, 1),
+            (37, 3),
+            (35, 3),
+            (37, 2),
+            (35, 1),
+        ]
+        return deck[repeat % len(deck)]
+    if n == 36:
+        deck = [
+            (36, 3),
+            (37, 2),
+            (36, 1),
+            (35, 3),
+            (36, 2),
+            (37, 1),
+            (35, 2),
+            (37, 3),
+            (35, 1),
+        ]
+        return deck[repeat % len(deck)]
+    return (37 if n in (38, 39) else n), (3, 1, 2)[repeat % 3]
 
 
 def playback(x, rate, cursor):
@@ -85,20 +108,46 @@ def pluck(folder, string, events, wheel, size):
         direction = "Sus_Up" if art == 25 else "Sus_Down"
         step = previous.get((n, direction), 0)
         previous[n, direction] = step + 1
-        target, take = source(n, step, v)
+        target, take = source(n, step)
         x, rate = recording(folder, direction, target, take)
         bend = wheel[1, np.searchsorted(wheel[0], t + sec, side="right") - 1]
-        travel = np.cumsum(11 / 12 * 2 ** (bend / (4096 * 12))) / R
-        # The C takes run a little sharper than the neighboring B and C#.
-        ratio = 2 ** ((n - target - (0.14 if target == 36 else 0)) / 12)
+        # A heavy pick pulls the note sharp briefly. The same note
+        # already in motion needs less force on the return.
+        pressure = 0.12 * (v - 0.68) / 0.32
+        if i and events[i - 1][2] == n:
+            pressure -= 0.065
+        if art == 25:
+            pressure -= 0.046
+        pull = pressure * np.exp(-sec / (0.056 + 0.011 * take))
+        travel = np.cumsum(11 / 12 * 2 ** ((bend / 4096 + pull) / 12)) / R
+        # Match the settled harmonics of the low string takes to the
+        # guitar octave. Leave the initial sharp attack in the recording.
+        trim = {35: 0.14, 36: 0.29, 37: 0.31, 41: 0.04}.get(target, 0)
+        ratio = 2 ** ((n - target - trim) / 12)
         y = playback(x, rate, travel * ratio)
-        y *= (0.45 / max(0.20, x[: int(rate * 0.38)].std())) ** 0.76
+        y *= (0.45 / max(0.20, x[: int(rate * 0.38)].std())) ** 0.53
+        if target <= 37 and art != 34:
+            # The pick meets more resistance on an upstroke and on
+            # short pickups. Carry its scrape into the open string.
+            contact, sr = recording(
+                folder, direction.replace("Sus", "Mute"), target, 1 + (i + step) % 3
+            )
+            muted = playback(contact, sr, travel * ratio)
+            touch = 0.63 if art == 25 else 0.47 if off - t < 0.37 else 0.23
+            edge = np.interp(sec, [0, 0.012, 0.061, 0.133], [1, 1, 0.48, 0]) * touch
+            y += high(muted - y, 720) * edge
         y *= np.minimum(1, sec / 0.0017)
         y += (bite if fret == 0 else bite * 0.35) * high(y, 810)
         y *= (
             1
             - np.interp(sec, [0, 0.026, 0.094, 0.23], [0, 0, 0.35, 1]) * (1 - v) * 0.45
         )
+        # The hand settles earlier on an upstroke or to change positions.
+        # Keep the held pedal tones and both glissandi open.
+        if art != 34 and off - t < 1:
+            touch = 0.54 if art == 25 else 0.38 if n != next_n else 0.21
+            rest = np.clip((sec - (off - t) + 0.137) / 0.148, 0, 1)
+            y *= 1 - touch * rest**1.45
         age = sec - (off - t)
         if art == 34:
             # Start the slide on the scored fret and hand over to a recorded

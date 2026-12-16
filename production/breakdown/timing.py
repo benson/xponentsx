@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["numpy==2.4.6", "scipy==1.17.1", "mido==1.3.3", "pedalboard==0.9.26", "soundfile==0.14.0"]
 # ///
-"""Take 34. Run after render.py in the same scratch directory."""
+"""Take 35. Run after render.py in the same scratch directory."""
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -94,7 +94,7 @@ def rhythm(j):
     return [at for at, _, _ in groups(sc.parts[j])] + [sc.DURATION]
 
 
-def slide(j, notes, t):
+def slide(j, notes, t, *, reprise=False):
     # The 3ST samples span three consecutive fret positions. For a single
     # fret, start halfway through the recorded movement.
     y = np.zeros((len(t), len(notes)))
@@ -105,6 +105,10 @@ def slide(j, notes, t):
         file = root / "Slide_Down" / "3ST" / f"{name}_Slide_Down_3ST.flac"
         x, s = sf.read(file, frames=42000, always_2d=True)
         phase = (t - 0.003 * k) * s * 11 / 12 * 2 ** ((-0.45 + 0.066 * j) / 12)
+        # On the repeat let the low string arrive first. Take more of
+        # the recorded slide into the chord, with a slower last finger.
+        if reprise:
+            phase += s * (0.018 - k * 0.007 + np.clip(t, -0.06, 0.06) * 0.15)
         z = np.interp(phase + 0.105 * s, np.arange(len(x)), x[:, j], left=0, right=0)
         y[:, k] = z * (0.162, 0.107, 0.073)[k]
     return r.eq(r.hp(y, 73), 1250, 0.9, 3.8)
@@ -282,6 +286,19 @@ def ring_through(dry, j):
         dry[at : at + len(t)] += h * env * level * (0.76 if j else 0.8)
 
 
+def fret_motion(dry, j, end, move, take):
+    # Brief contact with a wound string during the position change.
+    x, rate = sf.read(
+        root / "Noise" / "Slide_Noise" / f"Slide_Noise{take}.flac", always_2d=True
+    )
+    duration = 0.078 + 0.012 * min(abs(move), 6)
+    t = np.arange(round(duration * R)) / R
+    y = np.interp(t / duration * 0.166 * rate, np.arange(len(x)), x[:, j])
+    y = r.hp(y, 680) * np.sin(t * np.pi / duration) ** 2
+    i = round((end + 0.006) * R) - len(y)
+    dry[i : i + len(t)] += y * (0.013 if move < 0 else 0.008)
+
+
 def play_channel(j):
     bus = np.zeros((round(sc.DURATION * R), 6), dtype=np.float32)
     dry = bus[:, 0]
@@ -291,6 +308,11 @@ def play_channel(j):
     count = 0
     strings = {}
     glides = sc.slides if j == 0 else {}
+    shifts = (
+        {7: 2, 28: 5, 39: 6, 70: 13, 92: 7, 106: 9, 122: 15},
+        {7: 11, 10: 4, 24: 10, 37: 3, 40: 16, 76: 12, 80: 8, 90: 14, 92: 1, 106: 2},
+    )
+
     if len(starts) != len(sc.parts[j].strokes) + 1 or np.any(np.diff(starts) <= 0):
         raise ValueError("Guitar strokes must be in playing order")
     for i, stroke in enumerate(material(j)):
@@ -341,7 +363,10 @@ def play_channel(j):
             if pos == sc.END:
                 wave *= x[: len(t)].std() / wave.sum(axis=1).std()
         elif pos in glides:
-            wave = slide(j, notes, t - begin) * np.exp(-age / 0.024)[:, None]
+            wave = (
+                slide(j, notes, t - begin, reprise=pos == 44)
+                * np.exp(-age / 0.024)[:, None]
+            )
             env *= np.minimum(1, (t - t[0]) / 0.035)
         elif muted:
             wave = palm(j, count, pos, art, notes, t - begin, deck)
@@ -384,6 +409,8 @@ def play_channel(j):
         bus[a:b, lanes] += wave * env[:, None]
         # A real release carries the contact of the muting hand through the
         # gap. Use the outgoing key for the short pitched component.
+        if pos in shifts[j]:
+            fret_motion(dry, j, end, move, shifts[j][pos])
         if j == 1 and pos in (8, 10, 40, 86, 90):
             # Fret hand brushes the strings during the position change.
             x, at = recording("Mute_Fret_Down", 35, i % 6 + 1, j)
@@ -425,20 +452,20 @@ if __name__ == "__main__":
         list(pool.map(make, range(2)))
         list(pool.map(play_channel, range(2)))
     guitars = r.guitars(looser=True, prefix="timed-", texture="timed-texture")
-    sf.write("take34-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
+    sf.write("take35-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
     bass = r.bass()
-    sf.write("bass-34.wav", bass * (0.87 / abs(bass).max()), R, subtype="PCM_24")
+    sf.write("bass-35.wav", bass * (0.87 / abs(bass).max()), R, subtype="PCM_24")
     drums = r.export_kit_stems("drums")
     sf.write(
-        "take34-rhythm.wav",
+        "take35-rhythm.wav",
         r.mix(np.zeros_like(guitars), bass, drums),
         R,
         subtype="PCM_24",
     )
     sf.write(
-        "kit-34.wav",
+        "kit-35.wav",
         r.mix(np.zeros_like(guitars), np.zeros_like(bass), drums),
         R,
         subtype="PCM_24",
     )
-    sf.write("breakdown-34.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")
+    sf.write("breakdown-35.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")
