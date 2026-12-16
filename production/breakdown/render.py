@@ -153,19 +153,21 @@ def kit():
     return room(k + s + t, 0.135, 0.26) + air + cym
 
 
-def guitars(looser=False):
+def guitars(looser=False, *, prefix=None, texture="textureamp"):
+    if prefix is None:
+        prefix = "loose-" if looser else ""
     gs = []
     for n, cap, edge in [
         ("left", "UR_Cap", "I_GOD_Ironheart"),
         ("right", "UL_Cap", "LL_Cap"),
     ]:
-        y = read(("loose-" if looser else "") + n + "amp")
+        y = read(prefix + n + "amp")
         z = cab(y, cap) * 0.62 + cab(y, edge) * 0.38
         z = eq(eq(hp(z, 83), 345, 1.15, -3), 118, 1.8, 1.1)
         z = eq(eq(z, 825, 1, -1.8), 3300, 1.4, 1.6)
         gs.append(norm(z))
     g = np.stack(gs, axis=1)
-    extra = norm(lp(hp(cab(read("textureamp"), "2xV30"), 145), 4900), 0.267)
+    extra = norm(lp(hp(cab(read(texture), "2xV30"), 145), 4900), 0.267)
     g = room(g * 0.91 + g[:, ::-1] * 0.09 + extra[:, None], 0.149, 0.215)
     if looser:
         z = eq(eq(eq(g, 110, 1.7, 2.6), 710, 1.05, -3.8), 3430, 2, -1.3)

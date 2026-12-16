@@ -1,5 +1,13 @@
 # xPONENTSx • breakdown
 
+[Take 18](breakdown-18.flac) keeps the riff, bass, drum parts and amp settings from take 15. Each rhythm stroke is sampled separately, timed from the pick sound and allowed to overlap the next stroke before amplification. Small slides connect the descending chords. The deliberate rests at the drum fill and the half-time snare remain.
+
+[Timing comparison](timing-15-18.mp3) plays 11.80–19.60 of take 15, then take 18 at 0:08. Both excerpts measure −16 LUFS. The [isolated guitars](guitars-18.mp3) include both rhythm parts and the quieter overdub.
+
+To check the timing, I measured the sharpest increase in 1.4–6.7 kHz energy in each direct guitar signal within 40 ms before to 60 ms after shared kick triggers. Across 111 individual muted and sustained strokes the median absolute offset fell from 28 ms to 6 ms. This estimates pick timing and depends on how the pick moves across the strings.
+
+### Earlier articulation test
+
 [Take 15](breakdown-15.flac) keeps the same notes, timing, drums and bass as take 14. On the two rhythm guitars a small amount of the matching sustained downstroke or upstroke comes through each mute before the amp. The amount changes with the stroke. The amp input has less sub-bass and the guitar EQ favors the pick around 4 kHz over the fizz above it.
 
 [Matched guitar comparison](guitars-14-15.mp3) plays 11.80–19.60 from [take 14](guitars-14.mp3) followed by [take 15](guitars-15.mp3) at 0:08. Both excerpts measure −15 LUFS. These are direct guitar renders, including the quieter third part.
@@ -28,6 +36,12 @@ Use an empty working directory outside the checkout. The renderer writes nine or
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
+```
+
+For take 18 run this second step in the same directory. It reads the previous drum, bass and overdub tracks and renders new rhythm takes with the timing changes.
+
+```sh
+uv run --python 3.11 /path/to/production/breakdown/timing.py
 ```
 
 The external instrument folder defaults to `~/Library/Caches/xponentsx`. Set `XP_INSTRUMENTS` to use another folder. Keep the samples, model weights and executables outside the repository.
