@@ -1,5 +1,26 @@
 # xPONENTSx • breakdown
 
+[Take 25](breakdown-25.mp3) expands the riff to eight bars in 4/4 at 80 BPM. [Lossless mix](breakdown-25.flac) · [Guitars](guitars-25.mp3) · [Bass and drums](rhythm-25.mp3)
+
+[Level-matched comparison](comparison-24-25.mp3) plays the first six bars of each take, from 0:00.18 to 0:18.18. Take 25 starts at 0:18. Both halves measure −18 LUFS after encoding.
+
+### How the band plays together
+
+In take 24 all 47 bass attacks were within 20 ms of the left guitar and 41 were that close to a kick. In take 25 the counts are 43 and 34 out of 53. These are scheduled starts, before sample lead-ins and string attack. Listen at 0:10.4 for the left guitar alone, the band accent, then the bass answering before the half-time entrance at 0:12.29. One guitar and bass hold across the snare around 0:16.8. The next two snare accents have much more space.
+
+I compared 14-second sections of eight mixes, using six-source Demucs to help hear the parts. Separation can leave other instruments audible. I revisited Death At Work (All Null), Chaos Collected, People Like You and Crush at the starting times in the take 24 table, and added these four passages.
+
+| Artist | Passage | What I listened for |
+| --- | --- | --- |
+| Foundation | [Failure Breeds Failure](https://foundationatl.bandcamp.com/track/failure-breeds-failure-2) at 0:04 | Short guitar answers between long chords and low-end stops |
+| Never Ending Game | [Outcry](https://bbbrecords.bandcamp.com/track/outcry) at 2:31 | Bass carrying through exposed chugs as the cymbals recede |
+| Inclination | [Epidemic](https://inclinationstraightedge.bandcamp.com/track/epidemic) at 2:41 | A high, moving guitar voice over a slower rhythm |
+| No Cure | [No Cure Straight Edge Die Slow Fuck You](https://nocurexxx.bandcamp.com/track/no-cure-straight-edge-die-slow-fuck-you) at 2:36 | Guitar pickup ahead of the low end, with the cymbal wash delayed |
+
+I auditioned seven passes. The last one keeps the exposed bass run and removes a distracting pick scrape. The guitarists lean into different strokes and one bends the upper note of selected chords while the root stays put. Kick and snare use matching close and room recordings for each strike. The tails overlap freely. The earlier mix turned down the entire snare channel around quiet hits. The new mix controls peaks on individual drums and on the full band. The reference recordings are excluded from the renders.
+
+### Previous take
+
 [Take 24](breakdown-24.flac) keeps take 23’s drums, bass, riff and 80 BPM tempo. [Listen to the full mix](breakdown-24.mp3) or [just the guitars](guitars-24.mp3).
 
 [Full-band comparison](comparison-23-24.mp3) starts with take 23 and switches to take 24 at 0:12. Each half plays 0:00.18–0:06.18 followed by 0:12.18–0:18.18, matched to −18 LUFS.
@@ -91,13 +112,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders cymbals, toms, their room microphones, bass and sustained guitar. For older source versions use eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 24. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, kick and snare microphones, guitar and rhythm section bounces and 24-bit master for take 25. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py

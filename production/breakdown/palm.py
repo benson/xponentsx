@@ -62,7 +62,7 @@ def palm(j, index, pos, art, notes, t, deck):
     # Change the contact point across a phrase. A little free string through
     # the palm brings back the ring between consecutive downstrokes.
     free = pick("Sus_Up" if art == 21 else "Sus_Down", source, (index + j) % 3 + 1)
-    ring = 0.010 + 0.022 * force + (0.016 if pos in (2, 14, 34, 54, 66, 70, 82) else 0)
+    ring = 0.016 + 0.024 * force + (0.016 if pos in (2, 14, 34, 54, 66) else 0)
     # The wrist opens slightly as the pick clears the string and comes back
     # down sooner on the short return strokes. Leave the pick onset in place.
     landing = (0.025 if art == 21 else 0.044 if strong else 0.036) + 0.008 * j
@@ -71,11 +71,14 @@ def palm(j, index, pos, art, notes, t, deck):
         [-0.01, 0.003, landing, landing + 0.031, landing + 0.086],
         [0, 0.12, 1, 0.56, 0],
     )
+    if j and pos in (0, 6, 22, 34, 66, 74, 98, 106, 114):
+        # One hand leaves the string looser through the end of the chug.
+        ring += np.interp(t, [0.03, 0.115, 0.24, 0.32], [0, 0.04, 0.072, 0.031])
     y *= 1 - 0.27 * ease
     y += free * (ring + (0.055 + 0.098 * force) * ease)
 
     # A deadened string brushes the pick on the way into the heavy strokes.
-    if art == 20 and (strong or pos in (2, 22, 37, 46, 54, 70, 74, 94)):
+    if art == 20 and (strong or pos in (2, 22, 37, 46, 54, 74)):
         brush = pick("Mute_Fret_Down", 35, (index + j * 3) % 6 + 1, -0.006)
         y += r.hp(brush, 550) * (0.16 if strong else 0.09)
     # Follow the stroke with the rasp of the pick travelling across the string.
@@ -95,7 +98,7 @@ def palm(j, index, pos, art, notes, t, deck):
         right=0,
     )
     y += r.hp(rasp, 1100) * (0.023 if art == 21 else 0.044 if strong else 0.032)
-    if pos in (5, 7, 15, 23, 38, 47, 49, 55, 65, 71, 81, 95):
+    if art == 21:
         y *= np.exp(-np.maximum(0, t - 0.049) * 7)
 
     if len(notes) > 1:

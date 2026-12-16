@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["numpy==2.4.6", "scipy==1.17.1", "mido==1.3.3", "pedalboard==0.9.26", "soundfile==0.14.0"]
 # ///
-"""Take 24. Run after render.py in the same scratch directory."""
+"""Take 25. Run after render.py in the same scratch directory."""
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -127,9 +127,11 @@ def contact(dry, j, at, kind, i, key, gain):
 def power_chord(j, pos, notes, t, deck):
     # Roll over the strings faster on accents. On passing chords only
     # brush the octave, letting the lower two strings carry the pitch.
-    push = pos in (8, 18, 40, 50, 68, 76, 86, 92)
-    catch = pos in (4, 10, 36, 42, 90)
-    spacing = 0.68 if push else 1.27 if catch else 1
+    push = pos in (8, 40, 68, 76, 86, 92)
+    catch = pos in (4, 10, 36, 42)
+    spacing = (0.68 if push else 1.27 if catch else 1) * (
+        1.45 if j and pos in (4, 16, 28, 70, 92, 108, 116) else 1
+    )
     y = np.zeros(len(t))
     for k, (at, key, v) in enumerate(notes):
         take = deck.get(key, (j + k) % 3) + 1
@@ -139,8 +141,26 @@ def power_chord(j, pos, notes, t, deck):
         u = t - landing
         cents = -47 + 6 * j + (-2, 2, 0)[take - 1]
         cents += (22 if push else 13) * np.exp(-np.maximum(u, 0) / 0.064)
-        if j and pos in (20, 52, 68, 84):
+        if k == 1 and j and pos in (20, 68, 84, 92, 100, 116):
+            # Pull the tritone towards the fifth with the ring finger,
+            # leaving the index finger planted on the root.
+            depth = {20: 43, 68: 63, 84: 44, 92: 95, 100: 54, 116: 71}[pos]
+            cents += (
+                np.interp(
+                    u,
+                    [0.03, 0.17, 0.26, 0.43, 0.65, 0.8],
+                    [0, 0.18, 0.47, 0.92, 1, 0.72],
+                )
+                * depth
+            )
+            cents += np.sin(u * 34) * np.clip(u * 20 - 3, 0, 12)
+        if j and pos in (20, 68, 84):
             cents += np.interp(u, [0.008, 0.1, 0.16, 0.32], [0, 26, 23, 0])
+        if k == 0 and pos in (8, 10, 40, 76, 108, 122, 124):
+            # Start to move the fretting hand towards the next chord.
+            cents -= np.clip((u - 0.21) / 0.1, 0, 1) ** 2 * (32 if j else 55)
+        if pos in (16, 70, 80, 86, 92):
+            cents += np.sin(u * 29 + 1.8 * j) * np.clip((u - 0.14) * 21, 0, 10)
         phase = np.cumsum(11 / 12 * 2 ** (cents / 1200))
         phase -= phase[np.argmin(abs(u))]
         string = np.interp(phase + onset, np.arange(len(raw)), raw, left=0)
@@ -153,9 +173,9 @@ def power_chord(j, pos, notes, t, deck):
             0.104 if not catch else 0.043,
         )[k]
         # The heel returns to the low string first on the moving chords.
-        if k == 0 and pos in (4, 10, 18, 20, 36, 50, 52, 68, 76, 84, 86, 90):
+        if k == 0 and pos in (4, 10, 20, 36, 68, 76, 84, 86):
             level *= np.exp(-np.maximum(0, u - 0.081) * (8.2 if j == 0 else 4.4))
-        if k == 1 and j == 1 and pos in (8, 40, 42, 52, 68, 86, 90):
+        if k == 1 and j == 1 and pos in (8, 40, 42, 68):
             level *= 1.37
         y += string * level * (v / 120) ** 1.6
     return r.eq(r.hp(y, 78), 1460, 1, 3.3)
@@ -163,7 +183,7 @@ def power_chord(j, pos, notes, t, deck):
 
 def harmonic(wave, pos, u):
     # Let the upper harmonic emerge from the sustained chord.
-    early = pos != 96
+    early = pos != sc.END
     file = root / (
         "Picking_Harmonics/b2_Picking_Harmonics3.flac"
         if early
@@ -195,7 +215,9 @@ def play_channel(j):
     deck = {20: picks(j), 21: picks(j + 2)}
     count = 0
     strings = {}
-    glides = {12: 2, 42: 1, 44: 2, 78: 2} if j == 0 else {}
+    glides = sc.slides if j == 0 else {}
+    if len(starts) != len(sc.parts[j].strokes) + 1 or np.any(np.diff(starts) <= 0):
+        raise ValueError("Guitar strokes must be in playing order")
     for i, stroke in enumerate(material(j)):
         _, art, notes, x, d = stroke
         begin, end = starts[i : i + 2]
@@ -207,22 +229,22 @@ def play_channel(j):
         # Let the pick catch the same string. Release the grip earlier when
         # the hand must travel, and lean the palm onto ringing chords.
         if not move:
-            gap, fade = (0.016, 0.017) if muted else (0.017, 0.021)
+            gap, fade = (0.010, 0.023) if muted else (0.009, 0.025)
         elif muted and not next_mute:
             gap, fade = 0.014, 0.023
         elif next_mute:
             gap, fade = 0.028, 0.020
         else:
-            gap, fade = 0.015, 0.019
+            gap, fade = 0.010, 0.035
         if j:
             gap -= 0.006
-        if pos in (2, 14, 22, 34, 46, 54, 66, 70, 74, 82, 94):
+        if pos in (2, 14, 22, 34, 46, 54, 66, 70, 74):
             gap += 0.012 if not j else 0.005
-        if pos in (15, 17, 23, 47, 55, 65, 81, 95):
+        if pos in (47, 55, 65):
             gap += 0.009
         stop = min(end - gap, begin + length + 0.022)
         join = fade
-        if art == 17 and pos != 96:
+        if art == 17 and pos != sc.END:
             d = 39
         if pos in glides:
             d = 72 if glides[pos] == 1 else 125
@@ -232,22 +254,9 @@ def play_channel(j):
         if steps:
             stop = end - (0.043 if steps == 1 else 0.088)
             join = 0.023
-        if muted and pos in (2, 14, 22, 26, 34, 46, 54, 66, 70, 74, 82, 94):
-            stop -= 0.032 if j == 0 else 0.020
-        # Drop the grip together in the gaps before the next accents.
-        if pos in (2, 34, 66, 82):
-            stop = min(stop, end - (0.060 if j == 0 else 0.036))
-        if pos in (20, 52, 84):
-            stop = end - (0.056 if j == 0 else 0.028)
-        if pos in (7, 39, 47, 55, 75):
-            stop = end - (0.033 if j == 0 else 0.022)
-        if pos == 58:
-            stop = begin + 0.20
-        elif art == 8:
-            stop = end - 0.058
-        elif pos == 71:
-            stop = begin + 0.154
-        elif pos == 96:
+        if muted and pos in (2, 14, 22, 26, 34, 46, 54, 66, 74):
+            stop -= 0.004 if j == 0 else 0.001
+        if pos == sc.END:
             stop = end
         # Overlap decay with the next pick, before both go into the same amp.
         a = round(begin * R) - 48 * d
@@ -264,7 +273,7 @@ def play_channel(j):
             ** 2
         )
         wave = x[: b - a]
-        if art == 17 and pos != 96 and pos not in glides:
+        if art == 17 and pos != sc.END and pos not in glides:
             wave = power_chord(j, pos, notes, t - begin, strings)
         if pos in glides:
             wave = slide(j, notes, t - begin)
@@ -278,11 +287,11 @@ def play_channel(j):
             count += 1
             # Tighten the heel on the upstroke, leave the accent ringing.
             close = np.maximum(0, t - begin - (0.038 if art == 21 else 0.08))
-            rate = 11 if art == 21 else 6 if pos % 4 else 2.2
+            rate = 9 if art == 21 else 4 if pos % 4 else 1.6
             wave = wave * np.exp(-rate * close)
-            if pos in (0, 16, 24, 32, 48, 56, 64, 74, 80):
+            if pos in (0, 24, 32, 48, 64, 74):
                 wave = wave * (1 + 0.36 * np.exp(-np.maximum(t - begin, 0) / 0.052))
-        if pos in (18, 20, 50, 52, 68, 84, 86, 90) and art == 17:
+        if pos in (20, 68, 84, 86, 100, 116) and art == 17:
             # The chord opens on the accent. Let the right hand damp it
             # progressively instead of sustaining at full volume up to the cut.
             age = t - begin
@@ -291,8 +300,8 @@ def play_channel(j):
                 age, [0, 0.057, 0.168, 0.29, 0.55], [0, 0.05, 0.47, 0.76, 0.85]
             )
             amount = 0.79 if j == 0 else 0.46
-            wave = (wave - edge * lean * 0.69) * (1 - lean * amount)
-        if art == 17 and pos in (8, 10, 18, 20, 36, 40, 42, 50, 52, 68, 76, 84, 86, 90):
+            wave = (wave - edge * lean * 0.54) * (1 - lean * amount * 0.87)
+        if art == 17 and pos in (8, 10, 20, 36, 40, 42, 68, 76, 84, 86):
             # Brush the low string with the heel of the picking hand before
             # the move, while the higher chord tones continue to ring.
             low = sg.sosfiltfilt(sg.butter(2, 270, fs=R, output="sos"), wave)
@@ -303,37 +312,25 @@ def play_channel(j):
             # Relax the fretting fingers just before the next chord.
             release = np.clip((t - stop + 0.056) / 0.055, 0, 1)
             wave = wave * (1 - 0.68 * release**2)
-        if not muted and next_mute and pos not in (18, 20, 50, 52, 68):
+        if not muted and next_mute and pos not in (20, 68):
             rest = np.clip((t - stop + 0.082) / 0.068, 0, 1)
             wave = wave * (1 - 0.72 * rest) - r.hp(wave, 900) * 0.19 * rest
-        if j and pos in (42, 90, 96):
+        if j and pos in (42, sc.END):
             wave = harmonic(wave, pos, t - begin)
-        if pos in (2, 5, 7, 10, 15, 23, 26, 34, 38, 47, 55, 58, 65, 71, 75, 81, 95):
+        if pos in (2, 10, 26, 34, 38, 47, 55, 65):
             wave = wave * (0.67 if j == 0 else 0.68)
-        if pos in (2, 34, 66, 82, 20, 52, 84, 7, 39, 47, 55, 75):
+        if pos in (2, 20, 34, 39, 47, 55, 66, 84):
             contact(dry, j, stop - 0.009, "stop", i, notes[0][1], 0.036)
-        if muted and pos in (
-            2,
-            7,
-            15,
-            17,
-            26,
-            34,
-            37,
-            38,
-            47,
-            49,
-            55,
-            58,
-            65,
-            71,
-            75,
-            81,
-            95,
-        ):
+        if muted and pos in (2, 26, 34, 37, 38, 47, 49, 55, 65):
             # Let the heel deaden the fundamental while the pick still rasps.
             body = sg.sosfiltfilt(sg.butter(2, 420, fs=R, output="sos"), wave)
             wave -= body * np.interp(t - begin, [0, 0.035, 0.109], [0.04, 0.19, 0.44])
+        if muted and pos in (0, 24, 32, 48, 64, 96, 112):
+            wave *= 1.19
+        if muted and end - stop > 0.075:
+            # Leave a little string decay under the muting hand.
+            rest = np.clip((t - stop + 0.11) / 0.13, 0, 1)
+            wave = (wave - r.hp(wave, 1150) * rest * 0.45) * (1 - 0.86 * rest**2)
         dry[a:b] += wave * env
         # A real release carries the contact of the muting hand through the
         # gap. Use the outgoing key for the short pitched component.
@@ -346,7 +343,7 @@ def play_channel(j):
             dry[a : a + len(u)] += r.hp(y, 540) * np.interp(
                 u, [0, 0.009, 0.043, 0.092], [0, 0.046, 0.028, 0]
             )
-        if pos in (58, 71, 92):
+        if pos in (50, 56, 86, 103, 118):
             contact(dry, j, stop - 0.021, "stop", i, notes[0][1], 0.045)
         elif next_mute and not muted and art == 17:
             contact(dry, j, stop - 0.025, "lift", i, notes[0][1], 0.029)
@@ -375,5 +372,12 @@ if __name__ == "__main__":
         list(pool.map(make, range(2)))
         list(pool.map(play_channel, range(2)))
     guitars = r.guitars(looser=True, prefix="timed-", texture="timed-texture")
-    sf.write("take24-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
-    sf.write("breakdown-24.wav", r.mix(guitars, r.bass(), r.kit()), R, subtype="PCM_24")
+    sf.write("take25-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
+    bass, drums = r.bass(), r.kit()
+    sf.write(
+        "take25-rhythm.wav",
+        r.mix(np.zeros_like(guitars), bass, drums),
+        R,
+        subtype="PCM_24",
+    )
+    sf.write("breakdown-25.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")
