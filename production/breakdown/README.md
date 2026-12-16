@@ -1,5 +1,23 @@
 # xPONENTSx • breakdown
 
+[Take 28](breakdown-28.mp3) brings the kick, snare and picked bass forward over the same guitar performance. [Lossless mix](breakdown-28.flac) · [Bass and drums](rhythm-28.mp3)
+
+[Level-matched comparison](comparison-27-28.mp3) plays 0:09.18–0:24.18 from each take, starting with 27 and switching to 28 at 0:15. Both halves measure −15 LUFS after MP3 encoding.
+
+### Rhythm section
+
+I auditioned six mixes. Reversing the bottom snare mic restored body that the two close mics were cancelling. I processed the kick beater separately from the shell so the louder low frequencies could no longer flatten the attack. Bass comes in 13 ms earlier to compensate for the pick lead-in. Its lowest frequencies dip briefly with each kick while the midrange keeps ringing. The exposed bass fill has less pick clatter. The score and guitar processing are unchanged.
+
+To check how the hits stand out, I compared stereo RMS in the first 50 ms after each scheduled attack with the 90–155 ms window in each full lossless mix. The table gives the median difference. Several instruments often strike together, so these figures describe the mix at those moments.
+
+| Scheduled attack | Take 27 | Take 28 |
+| --- | ---: | ---: |
+| 38 kicks at velocity 113 and above | 2.9 dB | 4.6 dB |
+| 14 snares at velocity 113 and above | 2.7 dB | 3.6 dB |
+| 53 bass notes | 2.1 dB | 3.4 dB |
+
+### Previous take
+
 [Take 27](breakdown-27.mp3) changes the phrasing of the two rhythm guitars. [Lossless mix](breakdown-27.flac) · [Guitars alone](guitars-27.mp3)
 
 [Opening comparison](comparison-26-27.mp3) plays the first 12 seconds of take 26 followed by the same passage from take 27. Both halves measure −15 LUFS after encoding.
@@ -143,13 +161,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders cymbals, toms, their room microphones, bass and sustained guitar. For older source versions use d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders cymbals, toms, their room microphones, bass and sustained guitar. For older source versions use bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, kick and snare microphones, guitar and rhythm section bounces and 24-bit master for take 27. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, kick and snare microphones, guitar and rhythm section bounces and 24-bit master for take 28. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py

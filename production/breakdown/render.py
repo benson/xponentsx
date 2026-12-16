@@ -17,7 +17,7 @@ import pedalboard as pb
 import soundfile as sf
 from scipy import signal as sg
 
-from score import DURATION, ghost, kick, parts, snare, times, tracks
+from score import DURATION, bass_part, ghost, kick, parts, snare, times, tracks
 
 lib = Path(
     os.environ.get("XP_INSTRUMENTS", Path.home() / "Library/Caches/xponentsx")
@@ -149,7 +149,7 @@ def drive(x, knee):
     return sg.resample_poly(y, 1, 2, axis=0)[: len(x)]
 
 
-def shells(snare_speed=0.93, kick_speed=0.925):
+def shells(snare_speed=0.918, kick_speed=0.91):
     # Read each strike across the same set of mics. Overlap full decays,
     # including grace notes and the ringing snare under the next kick.
 
@@ -165,7 +165,8 @@ def shells(snare_speed=0.93, kick_speed=0.925):
             )[0]
 
         if piece == "Snare":
-            close = mic("Snare_top") + 0.72 * mic("Snare_bottom")
+            # Reverse the bottom mic so the snare body adds across the two heads.
+            close = mic("Snare_top") - 0.75 * mic("Snare_bottom")
             speed = snare_speed
         else:
             close = mic(piece)
@@ -213,22 +214,34 @@ def shells(snare_speed=0.93, kick_speed=0.925):
 
 def kit():
     s, sr, k, kr = shells()
-    k = eq(eq(eq(hp(k, 38), 355, 0.84, -8), 3420, 1.24, 6.9), 73, 1.6, 5.4)
-    k = drive(compress_drum(k, 0.122, -11, 84), 0.39)
-    s = eq(eq(eq(hp(s, 110), 545, 1.1, -4), 4500, 1, 4.1), 190, 3, 3.6)
-    s = drive(compress_drum(s, 0.045, -13, 107), 0.28)
-    sr = eq(hp(sr, 125), 700, 0.7, -3.2)
-    sr = norm(comp(norm(sr, 0.1), -22, 5.6, 3.5, 98), 0.043)
-    kr = norm(comp(norm(hp(kr, 48), 0.1), -16, 3.8, 8, 114), 0.038)
-    t = compress_drum(eq(read("toms")[: len(s)], 2750, 1, 3.6), 0.030, -12, 130)
+    # Keep the beater and shell separate so the first low half-cycle
+    # doesn't trigger compression on the beater attack.
+    click = hp(k, 1250)
+    click = norm(comp(norm(eq(click, 3470, 1.4, 4.2), 0.065), -16, 4, 0.94, 62), 0.032)
+    body = lp(eq(eq(hp(k, 46), 320, 1.28, -7.4), 73, 3.3, 8.5), 1350)
+    body = norm(comp(norm(eq(body, 118, 2, 2.2), 0.14), -16, 3.5, 8, 96), 0.175)
+    # Saturate the shell independently, leaving the beater clear.
+    punch = sg.resample_poly(
+        np.tanh(3.7 * sg.resample_poly(body, 3, 1, axis=0)), 1, 3, axis=0
+    )
+    k = drive(0.73 * body + 0.27 * punch + click, 0.66)
+    # Accentuate the downbeats without turning every heel stroke up.
+    strength = accents(kick, [0, 0.006, 0.041, 0.098, 0.148], [0, 1, 1, 0.25, 0], 0.004)
+    k *= 0.73 + 0.39 * strength[:, None]
+    s = eq(eq(eq(hp(s, 112), 525, 1.3, -6), 4150, 1, 7.9), 193, 2.3, 4.3)
+    s = drive(norm(comp(norm(s, 0.081), -15, 3.1, 9, 117), 0.089), 0.495)
+    sr = eq(hp(sr, 148), 720, 0.85, -4)
+    sr = norm(comp(norm(sr, 0.105), -21, 5, 5, 97), 0.047)
+    kr = norm(comp(norm(hp(kr, 58), 0.1), -17, 3.8, 9, 114), 0.03)
+    t = compress_drum(eq(read("toms")[: len(s)], 2750, 1, 3.6), 0.039, -12, 112)
     end = round(times[-1] * R)
     t[end - 2400 : end - 480] *= np.linspace(1, 0.63, 1920)[:, None]
     t[end - 480 :] *= 0.63
-    cym = norm(hp(read("metal")[: len(s)], 540), 0.043)
+    cym = norm(hp(read("metal")[: len(s)], 540), 0.045)
     air = norm(hp(read("ambient")[: len(s)], 205), 0.030)
     shell = k + s + t
     crushed = comp(hp(sr + kr + shell * 0.5, 68), -28, 7, 4, 95)
-    return room(shell, 0.145, 0.37) + sr + kr + air + cym + norm(crushed, 0.032)
+    return room(shell, 0.103, 0.31) + sr + kr + air + cym + norm(crushed, 0.038)
 
 
 def guitars(looser=False, *, prefix=None, texture="textureamp"):
@@ -307,18 +320,56 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
     return norm(g, 1.01)
 
 
+def accents(track, times, gains, lead=0):
+    # Overlapping pedal hits share the stronger envelope.
+    shape = np.interp(np.arange(round(times[-1] * R)) / R, times, gains)
+    env = np.zeros(round(DURATION * R), dtype="f")
+    for at, msg in track.events:
+        if msg.type != "note_on" or msg.note < 35:
+            continue
+        i = round((at - lead) * R)
+        window = env[i : i + len(shape)]
+        np.maximum(
+            window, shape[: len(window)] * (msg.velocity / 127) ** 1.8, out=window
+        )
+    return env
+
+
 def bass():
     x = tune(read("bass")[:, 0])
-    clean = lp(hp(x, 46), 300)
-    grit = hp(x, 145)
-    # Oversample the driven channel, keeping a separate clean low end.
-    grit = sg.resample_poly(np.tanh(sg.resample_poly(grit, 3, 1) * 39), 1, 3)
-    grit = lp(eq(grit, 750, 1.6, -2.8), 3670)
-    y = norm(eq(clean, 98, 1.25, 3)) + 0.81 * norm(grit)
-    return norm(comp(y * 0.13, -19, 4, 9, 112))
+    # Compensate for lead-in on the picked bass samples.
+    lead = round(0.013 * R)
+    x = np.pad(x[lead:], (0, lead))
+    body = lp(hp(x, 47), 238)
+    body = norm(comp(norm(eq(body, 107, 1.35, 4.4), 0.13), -18, 4, 20, 105))
+    # Leave room for the first cycles of the kick. Keep the midrange
+    # and the sound of the pick present throughout each hit.
+    strike = accents(kick, [0, 0.01, 0.03, 0.066, 0.112], [0, 1, 1, 0.37, 0], 0.004)
+    low = sg.sosfiltfilt(sg.butter(2, 105, fs=R, output="sos"), body)
+    body -= low * 0.38 * strike
+    # Bring out the low mids so the bass carries on smaller speakers.
+    pre = eq(hp(x, 115), 980, 1.15, 3.2)
+    grit = sg.resample_poly(
+        np.tanh(sg.resample_poly(pre, 3, 1) * 42 + 0.16) - np.tanh(0.16), 1, 3
+    )
+    grit = eq(lp(hp(grit, 170), 3300), 690, 1.3, -2.5)
+    pick = hp(x, 1030)
+    pick = norm(comp(norm(pick, 0.068), -22, 3.4, 9, 88))
+    accent = accents(
+        bass_part, [0, 0.024, 0.068, 0.135, 0.2], [0, 1, 0.9, 0.23, 0], 0.009
+    )
+    # Ease the metallic attacks on the exposed fill and the sixth bar.
+    edge = np.interp(
+        np.arange(len(x)) / R,
+        [11.08, 11.15, 11.88, 12.08, 15.70, 15.8, 15.95, 16.06],
+        [1, 0.72, 0.72, 1, 1, 0.75, 0.75, 1],
+    )
+    return norm(
+        (body + edge * (0.77 * norm(grit) + 0.126 * pick)) * (1 + 0.32 * accent)
+    )
 
 
-def mix(g, b, d):
+def mix(g, b, d, *, knee=0.97):
     t = np.arange(len(g)) / R
 
     def curve(points):
@@ -369,22 +420,22 @@ def mix(g, b, d):
         [
             (0, 1),
             (11.03, 1),
-            (11.15, 1.25),
-            (11.86, 1.18),
+            (11.15, 1.18),
+            (11.86, 1.12),
             (12.17, 0.83),
             (12.28, 1.04),
             (12.6, 1),
         ]
     )
     b = b + hp(b, 520) * 0.62 * (bass_ride[:, 0] - 1)
-    x = g * strings * 0.205 + b[:, None] * 0.134 * bass_ride + d[: len(g)] * drums
+    x = g * strings * 0.205 + b[:, None] * 0.165 * bass_ride + d[: len(g)] * drums
     x = hp(eq(x, 340, 1.6, -1.4), 33)
     x = room(x, 0.098, 0.38)
     x[:8200] = 0
     x[8200:11100] *= np.linspace(0, 1, 2900)[:, None]
     x[-104000:] *= np.cos(np.linspace(0, np.pi / 2, 104000))[:, None] ** 2
     y = comp(x, -10, 1.8, 24, 125)
-    x = drive(0.35 * x + 0.65 * norm(y, x.std()), 0.69)
+    x = drive(0.35 * x + 0.65 * norm(y, x.std()), knee)
     return x * 0.86 / abs(x).max()
 
 
@@ -429,7 +480,7 @@ def loose_mutes(channel):
 
 
 def solo(g):
-    return mix(g.copy(), np.zeros(len(g)), np.zeros_like(g))
+    return mix(g.copy(), np.zeros(len(g)), np.zeros_like(g), knee=0.69)
 
 
 if __name__ == "__main__":
