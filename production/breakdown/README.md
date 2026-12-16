@@ -1,5 +1,28 @@
 # xPONENTSx • breakdown
 
+[Take 24](breakdown-24.flac) keeps take 23’s drums, bass, riff and 80 BPM tempo. [Listen to the full mix](breakdown-24.mp3) or [just the guitars](guitars-24.mp3).
+
+[Full-band comparison](comparison-23-24.mp3) starts with take 23 and switches to take 24 at 0:12. Each half plays 0:00.18–0:06.18 followed by 0:12.18–0:18.18, matched to −18 LUFS.
+
+### Listening across six bands
+
+I compared the full mixes, their stereo difference signals and approximate guitar stems separated with six-source Demucs. The following links go to the artists’ or labels’ streams. Times mark the starts of the 13-second excerpts. None of the reference audio is in the release.
+
+| Artist | First excerpt | Second excerpt |
+| --- | --- | --- |
+| xWeaponx | [People Like You](https://xweaponx.bandcamp.com/track/people-like-you) (1:15) | [Paid In Blood](https://dazestyle.bandcamp.com/track/xweaponx-paid-in-blood) (1:19) |
+| Final Resting Place | [Chaos Collected](https://dazestyle.bandcamp.com/track/chaos-collected) (3:00) | [Mindless Obliteration](https://dazestyle.bandcamp.com/track/mindless-obliteration) (1:02) |
+| Division of Mind | [Death At Work (All Null)](https://bbbrecords.bandcamp.com/track/death-at-work-all-null) (1:59) | [D.O.M.](https://bbbrecords.bandcamp.com/track/d-o-m) (0:40) |
+| Sin Against Sin | [BEHEADING](https://streetsofhateny.bandcamp.com/track/beheading) (2:19) | [ABHORRENT FORM](https://streetsofhateny.bandcamp.com/track/abhorrent-form) (0:15) |
+| Discontent | [Conditioned For Terror](https://streetsofhateny.bandcamp.com/track/conditioned-for-terror) (0:01) | [Suffer Alone](https://streetsofhateny.bandcamp.com/track/suffer-alone) (1:37) |
+| Crush Your Soul | [Crush](https://streetsofhateny.bandcamp.com/track/crush) (0:34) | [Wish Death](https://streetsofhateny.bandcamp.com/track/wish-death) (0:14) |
+
+Take 23 had less relative energy in the 1.9–2.7 kHz band than any of the 12 separated guitar excerpts. I used the middle 12 seconds of each excerpt and 18 seconds from the first downbeat of our study. I summed stereo spectral energy in 40 ms Hann windows, excluding frames more than 10 dB below median power, and expressed that band relative to 65 Hz–8.5 kHz. Take 23 measured −14.4 dB, take 24 measured −9.7 dB and the reference median was −9.9 dB. The stereo difference signals in the mixed recordings showed a similar change. Separation can leave bleed, and the arrangements and tuning differ.
+
+I auditioned seven variations. Restoring the upper mids helped the pick cut through. With more drive the accents ran together. Tighter stops gave the chugs more definition but shortened the phrases too much. The final version uses separate string recordings for most power chords, with the low string damping ahead of the top two. The right guitar lets a harmonic rise through the closing chord. The recordings and tempo of the rhythm section stay fixed.
+
+### Previous take
+
 [Take 23](breakdown-23.flac) changes the two rhythm guitar performances over the same bass, drums and 80 BPM score. [Listen to the mix](breakdown-23.mp3) or [the guitars alone](guitars-23.mp3).
 
 [Transition comparison](transitions-22-23.mp3) plays take 22 for eight seconds and then take 23. Each half includes the opening 3.64 seconds and the half-time entrance from 12.245 to 16.525. Both halves measure −15 LUFS.
@@ -68,13 +91,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 23. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 24. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py
@@ -85,7 +108,7 @@ The external instrument folder defaults to `~/Library/Caches/xponentsx`. Set `XP
 - `play` is a link to sfizz_render from [sfizz 1.2.3](https://github.com/sfztools/sfizz/releases/tag/1.2.3).
 - Extract [METAL-GTX](https://unreal-instruments.wixsite.com/unreal-instruments/metal-gtx) into `gtr` and [Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments/standard-bass) into `bass`. Keep their original folders and the Full and KSOP patches.
 - Use the MuldjordKit repository above as `drums`, with its DrumGizmo folder directly inside.
-- Extract [Guitar on Demand pack 01](https://guitar-on-demand.de/downloads/free_impulse_response_pack_01.zip) into `cab`. The left guitar blends a Marshall 1960A with a Laney Ironheart. The right uses two Marshall speakers. The overdub uses the V30 pair.
+- Extract [Guitar on Demand pack 01](https://guitar-on-demand.de/downloads/free_impulse_response_pack_01.zip) into `cab`. The rhythm guitars use the upper left and upper right speaker captures of a Marshall 1960A. The overdub uses the V30 pair.
 - Create `amps` and run the following there in zsh with the macOS compiler tools. The [Helga B amp captures](https://github.com/pelennor2170/NAM_models/tree/944ca6718581c60cc5365586d2f378d740e181f3) model the 6505+ and 5150 signal paths.
 ```zsh
 git clone https://github.com/sdatkinson/NeuralAmpModelerCore.git core

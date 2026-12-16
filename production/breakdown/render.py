@@ -71,7 +71,12 @@ def render(name, model, ch):
 
 
 def amplify(name, model, ch, y, s):
-    y *= (0.010 if ch == 0 else 0.012) / y.std()
+    if name.startswith("timed-"):
+        y = hp(y, 105 if ch == 0 else 89)
+        y = eq(y, 1120 if ch == 0 else 910, 1.2, 3 if ch == 0 else 1.6)
+        y = norm(y, 0.009 if ch == 0 else 0.0115)
+    else:
+        y = norm(y, 0.010 if ch == 0 else 0.012)
     sf.write(name + "di.wav", y, s, subtype="FLOAT")
     subprocess.run(
         [
@@ -161,22 +166,37 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
     if prefix is None:
         prefix = "loose-" if looser else ""
     gs = []
-    for n, cap, edge in [
-        ("left", "UR_Cap", "I_GOD_Ironheart"),
-        ("right", "UL_Cap", "LL_Cap"),
-    ]:
+    for n, cap, trim in [("left", "UL_Cap", 1.272), ("right", "UR_Cap", 0.371)]:
         y = read(prefix + n + "amp")
-        z = cab(y, cap) * 0.62 + cab(y, edge) * 0.38
-        z = eq(eq(hp(z, 83), 345, 1.15, -3), 118, 1.8, 1.1)
-        z = eq(eq(z, 825, 1, -1.8), 3300, 1.4, 1.6)
+        z = hp(cab(y, cap), 84)
+        z = eq(z, 4080, 2.8, 2.7 if n == "left" else 3.5)
+        z = eq(eq(z, 305, 1.12, -6.3), 1850, 1.3, trim)
         gs.append(norm(z))
     g = np.stack(gs, axis=1)
-    extra = norm(lp(hp(cab(read(texture), "2xV30"), 145), 4900), 0.085)
-    g = room(g * 0.91 + g[:, ::-1] * 0.09 + extra[:, None], 0.14, 0.215)
-    if looser:
-        z = eq(eq(eq(g, 164, 1.94, 6.1), 730, 0.8, -6.5), 2500, 1.9, -3.7)
-        return eq(eq(z, 3930, 3.8, 3.9), 5450, 2.3, -6.5)
-    return eq(eq(eq(g, 110, 1.7, 2.3), 785, 1.15, -1.9), 2500, 1.9, -3.7)
+    extra = norm(lp(hp(cab(read(texture), "2xV30"), 180), 4700), 0.072)
+    # A quieter room pickup shares some of the far speaker with each side.
+    bleed = lp(hp(g[:, ::-1], 180), 5100)
+    for tap, gain in [(0.007, 0.057), (0.0135, -0.046), (0.023, 0.035)]:
+        lag = round(tap * R)
+        g[lag:] += gain * bleed[:-lag]
+    g = room(0.975 * g + 0.025 * g[:, ::-1] + extra[:, None], 0.104, 0.29)
+    g = eq(eq(g, 148, 1.72, 5.25), 655, 0.87, -7.4)
+    g = eq(eq(g, 3320, 2.8, -2.9), 5950, 1.65, -8.2)
+    g = eq(eq(g, 1060, 1.42, -2.7), 2220, 1.82, -1.4)
+    # Ease the cabinet resonance back between downstrokes.
+    body = sg.sosfiltfilt(sg.butter(2, 320, fs=R, output="sos"), g, axis=0)
+    weight = np.sqrt(
+        np.maximum(
+            0, sg.sosfilt(sg.butter(1, 9, fs=R, output="sos"), np.mean(body**2, axis=1))
+        )
+    )
+    g += (
+        body
+        * np.interp(
+            weight / body.std(), [0.12, 0.48, 1.1, 1.7], [-0.38, -0.22, 0.018, 0.075]
+        )[:, None]
+    )
+    return norm(g, 1.01)
 
 
 def bass():
