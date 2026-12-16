@@ -7,7 +7,7 @@ import random
 
 import mido as m
 
-DURATION = 22.8
+DURATION = 21.9
 
 
 class Part:
@@ -49,8 +49,8 @@ class Part:
 
 rng = random.Random(22007)
 vary = rng.uniform
-# Four bars pushing forward, a fill and two slower bars.
-times = [0.29, 3.182, 6.034, 8.838, 11.93, 15.49, 19.16]
+# Six bars at 80 BPM. The snare goes to half-time in bar five.
+times = [0.29 + 3 * i for i in range(7)]
 
 
 def seconds(pos):

@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["numpy==2.4.6", "scipy==1.17.1", "mido==1.3.3", "pedalboard==0.9.26", "soundfile==0.14.0"]
 # ///
-"""Take 18. Run after render.py in the same scratch directory."""
+"""Take 19. Run after render.py in the same scratch directory."""
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -195,5 +195,5 @@ if __name__ == "__main__":
         list(pool.map(make, [(0, False), (1, False), (0, True), (1, True)]))
         list(pool.map(play_channel, range(2)))
     guitars = r.guitars(looser=True, prefix="timed-", texture="timed-texture")
-    sf.write("take18-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
-    sf.write("breakdown-18.wav", r.mix(guitars, r.bass(), r.kit()), R, subtype="PCM_24")
+    sf.write("take19-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
+    sf.write("breakdown-19.wav", r.mix(guitars, r.bass(), r.kit()), R, subtype="PCM_24")

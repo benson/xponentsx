@@ -190,10 +190,24 @@ def mix(g, b, d):
     t = np.arange(len(g)) / R
     g *= np.interp(
         t,
-        [0, 4.98, 5.25, 5.7, 6.02, 10.7, 11.15, 11.65, 11.85, 11.92, 19.3, 20.78, 22.8],
+        [
+            0,
+            5.21,
+            5.49,
+            5.95,
+            6.28,
+            11.10,
+            11.53,
+            12.01,
+            12.21,
+            12.28,
+            18.43,
+            19.88,
+            21.9,
+        ],
         [1, 1, 1.14, 1.11, 1, 1, 0.82, 0.62, 0.67, 1.025, 1.025, 0.94, 0.54],
     )[:, None]
-    x = g * 0.1994 + b[:, None] * 0.13054 + d * 1.029
+    x = g * 0.1994 + b[:, None] * 0.13054 + d[: len(g)] * 1.029
     x = hp(eq(x, 335, 1.6, -1.8), 34)
     x[:8200] = 0
     x[8200:11100] *= np.linspace(0, 1, 2900)[:, None]
@@ -248,18 +262,5 @@ def solo(g):
 
 if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=3) as pool:
-        list(pool.map(sample, tracks))
-        list(
-            pool.map(
-                render,
-                ("left", "right", "texture"),
-                ("6505mxr", "5150", "5150"),
-                (0, 1, 0),
-            )
-        )
-
-        list(pool.map(loose_mutes, (0, 1)))
-    b, d = bass(), kit()
-    for take, g in [(14, guitars()), (15, guitars(looser=True))]:
-        sf.write(f"take{take}-guitars.wav", solo(g), R, subtype="PCM_24")
-        sf.write(f"breakdown-{take}.wav", mix(g, b, d), R, subtype="PCM_24")
+        list(pool.map(sample, tracks[2:]))
+    render("texture", "5150", 0)
