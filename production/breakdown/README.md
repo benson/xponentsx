@@ -1,5 +1,17 @@
 # xPONENTSx • breakdown
 
+[Take 23](breakdown-23.flac) changes the two rhythm guitar performances over the same bass, drums and 80 BPM score. [Listen to the mix](breakdown-23.mp3) or [the guitars alone](guitars-23.mp3).
+
+[Transition comparison](transitions-22-23.mp3) plays take 22 for eight seconds and then take 23. Each half includes the opening 3.64 seconds and the half-time entrance from 12.245 to 16.525. Both halves measure −15 LUFS.
+
+### Guitar transitions
+
+I tried shorter releases, recorded slides, a split between sliding and picking, and three variations on palm pressure and the decay of individual chord tones. Take 22 sometimes bent a chord down before triggering another slide into the same note. In take 23 the left guitarist slides into selected changes, while the right guitarist strikes the destination chord. Short contact sounds follow the outgoing note. The palm lets the string open briefly on the stroke and dampens the low end as the next change approaches.
+
+I separated both mixes and [Division of Mind’s Monomanic](https://bbbrecords.bandcamp.com/track/monomanic) with six-source Demucs. I compared 18 estimated reference attacks around 1:18–1:24 to 40 selected transitions across the study, using 20 ms windows of energy from 1.7 to 4.7 kHz. The median envelope peaked in the first 20 ms of take 22. In take 23 the energy stayed near its peak through the first 60 ms, closer to the slower rise in the reference. These are listening aids. The riffs and tempos differ, and the separation and estimated attack times are imperfect. No reference audio was used in the performance.
+
+### Previous take
+
 [Take 22](breakdown-22.flac) keeps the 80 BPM riff from take 21. [Listen to the mix](breakdown-22.mp3), [guitars](guitars-22.mp3) or [drums](kit-22.mp3). There are new hi-hat closures, a rolling tom fill, short double-kick runs and a ride bell leading into half-time.
 
 [Isolated palm mutes](mutes-21-22.mp3) plays take 21 first and switches to take 22 at 0:06. Each half features 2.80–5.80 and 12.10–15.10, with open chords and the third guitar removed before mixing. The two mute-only performances were reamped separately, then matched to −15 LUFS each.
@@ -56,13 +68,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 22. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 23. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py

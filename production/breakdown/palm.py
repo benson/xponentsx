@@ -63,7 +63,17 @@ def palm(j, index, pos, art, notes, t, deck):
     # the palm brings back the ring between consecutive downstrokes.
     free = pick("Sus_Up" if art == 21 else "Sus_Down", source, (index + j) % 3 + 1)
     ring = 0.010 + 0.022 * force + (0.016 if pos in (2, 14, 34, 54, 66, 70, 82) else 0)
-    y += free * (ring + (0.059 + 0.086 * force) * np.exp(-np.maximum(0, t) / 0.030))
+    # The wrist opens slightly as the pick clears the string and comes back
+    # down sooner on the short return strokes. Leave the pick onset in place.
+    landing = (0.025 if art == 21 else 0.044 if strong else 0.036) + 0.008 * j
+    ease = np.interp(
+        t,
+        [-0.01, 0.003, landing, landing + 0.031, landing + 0.086],
+        [0, 0.12, 1, 0.56, 0],
+    )
+    y *= 1 - 0.27 * ease
+    y += free * (ring + (0.055 + 0.098 * force) * ease)
+
     # A deadened string brushes the pick on the way into the heavy strokes.
     if art == 20 and (strong or pos in (2, 22, 37, 46, 54, 70, 74, 94)):
         brush = pick("Mute_Fret_Down", 35, (index + j * 3) % 6 + 1, -0.006)
@@ -78,13 +88,13 @@ def palm(j, index, pos, art, notes, t, deck):
     chip, s = sf.read(scratch)
     chip = sg.resample_poly(chip, R, s)
     rasp = np.interp(
-        (t + 0.011) * R * (0.81 + 0.15 * force),
+        (t + 0.005) * R * (0.67 + 0.12 * force),
         np.arange(len(chip)),
         chip,
         left=0,
         right=0,
     )
-    y += r.hp(rasp, 1100) * (0.036 if art == 21 else 0.057 if strong else 0.044)
+    y += r.hp(rasp, 1100) * (0.023 if art == 21 else 0.044 if strong else 0.032)
     if pos in (5, 7, 15, 23, 38, 47, 49, 55, 65, 71, 81, 95):
         y *= np.exp(-np.maximum(0, t - 0.049) * 7)
 
@@ -96,5 +106,5 @@ def palm(j, index, pos, art, notes, t, deck):
         )
     # Scrape precedes the body, then the palm settles.
     y = r.eq(r.hp(y, 85), 1700, 0.65, 3.2)
-    y += r.hp(y, 2200) * (0.22 + 1.3 * np.exp(-abs(t) / 0.028))
+    y += r.hp(y, 2200) * (0.14 + 0.62 * ease + 0.46 * np.exp(-abs(t) / 0.014))
     return y
