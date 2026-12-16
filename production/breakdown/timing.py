@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["numpy==2.4.6", "scipy==1.17.1", "mido==1.3.3", "pedalboard==0.9.26", "soundfile==0.14.0"]
 # ///
-"""Take 32. Run after render.py in the same scratch directory."""
+"""Take 33. Run after render.py in the same scratch directory."""
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -372,20 +372,22 @@ if __name__ == "__main__":
         list(pool.map(make, range(2)))
         list(pool.map(play_channel, range(2)))
     guitars = r.guitars(looser=True, prefix="timed-", texture="timed-texture")
-    sf.write("take32-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
+    sf.write("take33-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
     bass, drums = r.bass(), r.kit()
     sf.write(
-        "take32-rhythm.wav",
+        "take33-rhythm.wav",
         r.mix(np.zeros_like(guitars), bass, drums),
         R,
         subtype="PCM_24",
     )
     sf.write(
-        "kit-32.wav",
+        "kit-33.wav",
         r.mix(np.zeros_like(guitars), np.zeros_like(bass), drums),
         R,
         subtype="PCM_24",
     )
     pedal = r.kit(kick_only=True)
-    sf.write("kick-32.wav", pedal * (0.87 / np.abs(pedal).max()), R, subtype="PCM_24")
-    sf.write("breakdown-32.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")
+    sf.write("kick-33.wav", pedal * (0.87 / np.abs(pedal).max()), R, subtype="PCM_24")
+    snare = r.kit(snare_only=True)
+    sf.write("snare-33.wav", snare * (0.87 / np.abs(snare).max()), R, subtype="PCM_24")
+    sf.write("breakdown-33.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")

@@ -150,7 +150,7 @@ def drive(x, knee):
     return sg.resample_poly(y, 1, 2, axis=0)[: len(x)]
 
 
-def shells(snare_speed=0.963, kick_speed=0.858):
+def shells(snare_speed=1.164, kick_speed=0.858):
     # Read each strike across the same set of mics. Overlap full decays,
     # including grace notes and the ringing snare under the next kick.
 
@@ -167,23 +167,29 @@ def shells(snare_speed=0.963, kick_speed=0.858):
 
         if piece == "Snare":
             # Reverse the bottom mic so the snare body adds across the two heads.
-            close = mic("Snare_top") - 0.75 * mic("Snare_bottom")
+            top = mic("Snare_top")
+            wire = -mic("Snare_bottom")
+            close = top + 0.56 * lp(wire, 680) + 1.22 * hp(wire, 960)
             speed = snare_speed
         else:
             close = mic(piece)
             speed = kick_speed
         far = np.stack([mic("AmbL"), mic("AmbR")], axis=1)
-        if piece != "Snare":
-            overhead = np.stack([mic("OHL"), mic("OHR")], axis=1)
-            far += 36 * hp(overhead, 295)
+        overhead = np.stack([mic("OHL"), mic("OHR")], axis=1)
+        far += (12 if piece == "Snare" else 36) * hp(overhead, 295)
         x = np.column_stack([close, far])
         return sg.resample_poly(x, 160, round(147 * speed), axis=0)
 
-    # Keep take 31's snare performance independent of pedal changes.
+    # The close, overhead and room mics follow the same recorded stroke.
     # fmt: off
-    snare_takes = iter([49,27,49,55,19,31,56,27,28,56,22,53,28,52,55,
-                        49,38,49,20,49,54,24,40,39,56,25,55,51,38,51])
+    snare_takes = [51,20,43,53,17,29,48,32,22,45,14,54,25,47,55,
+                        46,35,56,26,49,40,24,38,44,52,31,50,41,36,42]
     # fmt: on
+    if len(snare_takes) != sum(
+        m.type == "note_on" for _, m in snare.events + ghost.events
+    ):
+        raise ValueError("Assign one snare recording to each stroke")
+    snare_samples = iter(snare_takes)
     last = {}
     for at, msg in sorted(
         kick.events + snare.events + ghost.events, key=lambda e: e[0]
@@ -193,7 +199,7 @@ def shells(snare_speed=0.963, kick_speed=0.858):
         piece = {38: "Snare", 35: "KdrumL", 36: "KdrumR"}[msg.note]
         v = msg.velocity
         if piece == "Snare":
-            index = next(snare_takes)
+            index = next(snare_samples)
             col = 0
         else:
             top = 25 if msg.note == 35 else 27
@@ -213,7 +219,7 @@ def shells(snare_speed=0.963, kick_speed=0.858):
         i = round(at * R)
         length = min(len(raw), len(output) - i)
         output[i : i + length, col : col + 3] += raw[:length] * (v / 124) ** (
-            1.55 if piece == "Snare" else 1.02
+            1.10 if piece == "Snare" else 1.02
         )
     return output[:, 0:1], output[:, 1:3], output[:, 3:4], output[:, 4:6]
 
@@ -278,7 +284,7 @@ def cymbals():
     return bus[:, :2], bus[:, 2:]
 
 
-def kit(*, kick_only=False):
+def kit(*, kick_only=False, snare_only=False):
     s, sr, k, kr = shells()
     # Keep the beater and shell separate so the first low half-cycle
     # doesn't trigger compression on the beater attack.
@@ -299,10 +305,19 @@ def kit(*, kick_only=False):
     kr = norm(comp(norm(hp(kr, 65), 0.1), -17, 3.8, 9, 114), 0.050)
     if kick_only:
         return k + kr
-    s = eq(eq(eq(hp(s, 105), 525, 1.3, -6), 4590, 0.83, 10.5), 205, 2.0, 4.7)
-    s = drive(norm(comp(norm(s, 0.081), -15, 3.1, 9, 117), 0.129), 0.73)
-    sr = eq(hp(sr, 148), 720, 0.85, -4)
-    sr = norm(comp(norm(sr, 0.105), -21, 5, 5, 112), 0.043)
+    s = eq(eq(eq(hp(s, 105), 523, 2.3, 2.8), 4100, 0.89, 9.2), 247, 1.5, 1.4)
+    # Bring out the upper head's natural ring behind the initial crack.
+    ring = lp(hp(s, 475), 1200)
+    ring = norm(comp(norm(eq(ring, 880, 4, 4), 0.075), -28, 4, 1.4, 95), 0.024)
+    # Parallel compression on the upper frequencies keeps the wires audible.
+    wires = hp(s, 1950)
+    sustain = norm(comp(norm(wires, 0.06), -24, 5, 1.2, 72), 0.014)
+    s = drive(norm(comp(norm(s, 0.056), -15, 2.2, 8.5, 97), 0.126), 1.06)
+    s += sustain + ring
+    sr = eq(hp(sr, 148), 820, 0.85, -1.5)
+    sr = norm(comp(norm(sr, 0.095), -21, 4.5, 4, 110), 0.049)
+    if snare_only:
+        return s + sr
     t = compress_drum(eq(read("toms")[: len(s)], 2750, 1, 3.6), 0.06, -12, 112)
     end = round(times[-1] * R)
     t[end - 2400 : end - 480] *= np.linspace(1, 0.63, 1920)[:, None]

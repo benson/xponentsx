@@ -1,5 +1,19 @@
 # xPONENTSx • breakdown
 
+[Take 33](breakdown-33.mp3) gives the snare a higher tuning and a different recorded stroke for each hit. [Lossless mix](breakdown-33.flac) · [Snare alone](snare-33.mp3) · [Drums](kit-33.mp3)
+
+[Snare comparison](snares-32-33.mp3) and [full mix comparison](comparison-32-33.mp3) switch from take 32 to 33 at 0:15. Each half plays 0:00.74–0:08.24 and 0:16.26–0:23.76. The snare comparison uses the snare microphones before the shared drum processing. The halves measure within 0.1 LU of each other after MP3 encoding.
+
+### Snare articulation
+
+I auditioned eight versions. The first changed only the sample choices. I then compared higher and lower tunings, different balances of the top, bottom, overhead and room mics, and changes to the timing and force of the ghost notes, roll and flam. I kept the seventh version. It draws out the ring of the head and the sound of the wires separately. The kick and guitar bounces match take 32 sample for sample. The bass, toms and cymbals retain their parts.
+
+The old snare repeated several recordings. I compared the first 30 ms of each strong strike on the isolated snare, summing to mono and high-passing at 1.6 kHz. Of the 120 pairs among the 16 hits at velocity 113 or higher in each take, 17 pairs in take 32 had a correlation above 0.9. None did in take 33.
+
+I also listened to six snare accents from each of the six reference passages listed under take 31. I used six-source Demucs on the 20-second excerpts and both full mixes. The Division of Mind and Crush Your Soul accents had a lower note than the sharper, higher accents in Discontent and Final Resting Place. For the same six accents in our mixes (1.08, 2.58, 4.07, 7.06, 13.84 and 19.83 seconds), median 1.35–5.3 kHz power relative to 150–360 Hz rose from −9.8 to −4.8 dB. I measured mono drum estimates in 60 ms windows starting 20 ms before each marker. Cymbals and bleed affect those readings. The references were used for comparison only.
+
+### Previous take
+
 [Take 32](breakdown-32.mp3) varies the kick doubles while keeping the riff at 80 BPM. [Lossless mix](breakdown-32.flac) · [Isolated kick](kick-32.mp3) · [Drums](kit-32.mp3)
 
 [Kick comparison](kicks-31-32.mp3) and [full mix comparison](comparison-31-32.mp3) switch from take 31 to 32 at 0:15. Each half plays 0:05.68–0:13.18 then 0:15.12–0:22.62. The isolated kick includes the close and room paths before the shared drum processing. Each half measures −20 LUFS for the kick and about −15 LUFS for the band.
@@ -222,13 +236,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders toms, bass and sustained guitar. For older source versions use 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders toms, bass and sustained guitar. For older source versions use b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, kick, snare and cymbal microphones, guitar, kick, drum and rhythm section bounces and 24-bit master for take 32. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, kick, snare and cymbal microphones, guitar, kick, snare, drum and rhythm section bounces and 24-bit master for take 33. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py
