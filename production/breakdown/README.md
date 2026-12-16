@@ -1,5 +1,44 @@
 # xPONENTSx • breakdown
 
+## Take 38 • three productions
+
+These use one fresh render of the take 37 performance. All three MP3s start together and run 31.35 seconds at −15.0 LUFS. The 24-bit, 48 kHz FLACs retain their individual mastering levels. Turn down before switching from a preview to a master.
+
+| Mix | Matched preview | Master | Master LUFS | True peak |
+| --- | --- | --- | ---: | ---: |
+| A · Suffocating | [MP3](breakdown-38a.mp3) | [FLAC](breakdown-38a.flac) | −11.2 | −1.3 dBTP |
+| B · Punishing | [MP3](breakdown-38b.mp3) | [FLAC](breakdown-38b.flac) | −7.7 | −1.3 dBTP |
+| C · Absolutely Ignorant | [MP3](breakdown-38c.mp3) | [FLAC](breakdown-38c.flac) | −9.3 | −1.6 dBTP |
+
+At 0:09.66 the guitars start trading stops with the kit and bass. The band comes back together at 0:12.29. Listen for the snare run at 0:17.93, the gap before 0:20.18 and the last chord at 0:24.29.
+
+- **A** leans on the Rectifier, brings the guitars closer together in stereo and cuts a wide band of low mids. A high snare rings over the dark room return.
+- **B** keeps more of the 6505 and 5150. More pick edge, a shorter room, the original shell tuning and a firmer stereo master keep the doubles distinct.
+- **C** pushes the third guitar up on accents, drives a parallel bass channel and tunes both heads lower. The kick recording excites a 49 Hz resonance strongest on the hardest strokes. The band pulls back further before the big hits.
+
+### Listening and checks
+
+I compared four sets of mixes. The first set sounded too similar at equal volume. Separate shell tunings and different amounts of room made a bigger difference than further EQ on the guitars. The last pass brought the high snare back down in A, gave the kick a little extra weight in B, and brought out the lower snare in C. The bass fades under the last guitar chord to soften a release around 0:29.5. My pick is B for the way the kick comes through the chords. I checked stereo, mono and a filtered mono approximation of small speakers. I did not test on physical playback devices.
+
+I revisited [these reference passages](references-37.csv) for this pass, including Chaos Collected, Mindless Obliteration, Death At Work (All Null), D.O.M., Monomanic, Paid In Blood, Abhorrent Form, Suffer Alone, Crush and Wish Death. The two Final Resting Place excerpts had especially little energy from 200 to 520 Hz. The Division of Mind excerpts held more level between hits. The references supplied listening and measurement targets only.
+
+Each side has its own reamp delay and polarity. Each mute has a short pick accent followed by a rise in the cabinet low end. The first 50 ms of each of the 58 kicks determine how much of the bass below 104 Hz to pull back. The pick and higher harmonics keep their original timing. The snare attack uses the same sampled head and room recordings throughout, with extra emphasis on harder hits. Three complementary bands feed parallel compression and oversampled saturation. All three final MP3s decoded to 1,504,800 stereo frames with zero measured lag against their respective lossless masters.
+
+### Rebuilding take 38
+
+Follow the [rebuild steps](#rebuild) through the timing render. Install FFmpeg with libmp3lame and add these assets to the external instrument folder.
+
+- Save [Mesa Dual Rectifier, Ch 3 Walt Heavy](https://raw.githubusercontent.com/ElectricGuitarInnovationLab/Puke-Amp/43f488bd8af338c05406f61351d7a5e081575716/Models/Amp/Mesa%20Dual%20Rectifier%20-%20Ch%203%20Walt%20Heavy.nam) as `amps/xp38.nam`. Puke Amp Asset Library © 2026 the RATLab, [CC BY 4.0](https://github.com/ElectricGuitarInnovationLab/Puke-Amp/blob/43f488bd8af338c05406f61351d7a5e081575716/ASSETS_LICENSE.md).
+- Copy `1_Cookie_Monster.wav` and `14_Cathode_Ray_Fleshburn.wav` from the 48 kHz folder of [Jester’s Brutal Pack 1.0](https://www.jester-dyne-productions.com/brutal-ir-pack/) directly into `cab`. These are SM57 captures of an oversized modified Behringer BG412S with Vintage 30 speakers, Bastian Karschewski, Jester Dyne Productions, CC0.
+
+Run this in the same scratch directory. It writes three pairs under `out`.
+
+```sh
+uv run --python 3.11 /path/to/production/breakdown/masters.py
+```
+
+## Take 37
+
 [Take 37](breakdown-37.mp3) · [Lossless](breakdown-37.flac) · [Guitars](guitars-37.mp3) · [Drums](kit-37.mp3) · [Bass](bass-37.mp3) · [Bass and drums](rhythm-section-37.mp3)
 
 [Before · Take 36](matched-36.mp3) · [After · Take 37](matched-37.mp3)

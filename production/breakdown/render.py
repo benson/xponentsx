@@ -739,7 +739,7 @@ def rehearsal(guitar, bass, drums):
     )
 
 
-def mix(g, b, d, *, knee=0.98):
+def balance(g, b, d):
     t = np.arange(len(g)) / R
 
     def curve(points):
@@ -815,7 +815,11 @@ def mix(g, b, d, *, knee=0.98):
         ]
     )
     g = g + hp(g, 1450) * answer
-    x = rehearsal(g * strings * 0.298, b * 0.165 * bass_ride[:, 0], d[: len(g)] * drums)
+    return g * strings * 0.298, b * 0.165 * bass_ride[:, 0], d[: len(g)] * drums
+
+
+def mix(g, b, d, *, knee=0.98):
+    x = rehearsal(*balance(g, b, d))
     x = hp(eq(x, 340, 1.6, -1.4), 33)
     # Round peaks on the stereo preamp while preserving the dry attack.
     x = x * 0.65 + 0.35 * drive(x, 1.08)
