@@ -71,7 +71,7 @@ def render(name, model, ch):
 
 
 def amplify(name, model, ch, y, s):
-    y *= (0.015 if ch == 0 else 0.018) / y.std()
+    y *= (0.010 if ch == 0 else 0.012) / y.std()
     sf.write(name + "di.wav", y, s, subtype="FLOAT")
     subprocess.run(
         [
@@ -136,7 +136,7 @@ def compress_drum(x, level, threshold, release):
 
 def kit():
     k = eq(eq(eq(hp(read("kick"), 36), 305, 1.2, -5), 3640, 1.25, 5.5), 83, 1.45, 3.4)
-    k = compress_drum(k, 0.104, -9, 112)
+    k = compress_drum(k, 0.109, -9, 112)
     s = read("snare")
     for at, m in snare.events:
         if m.type == "note_on" and m.velocity < 85:
@@ -145,16 +145,16 @@ def kit():
                 np.arange(7900), [0, 390, 5300, 7899], [1, 0.29, 0.29, 1]
             )[:, None]
     s = compress_drum(
-        eq(eq(eq(s, 525, 2, -4.5), 4950, 1.1, 4.0), 205, 4, 3.6), 0.059, -11, 142
+        eq(eq(eq(s, 525, 2, -4.5), 4950, 1.1, 4.0), 205, 4, 3.6), 0.055, -11, 142
     )
-    t = compress_drum(eq(read("toms"), 2750, 1, 4.5), 0.027, -12, 134)
+    t = compress_drum(eq(read("toms"), 2750, 1, 4.5), 0.034, -12, 134)
     # Pull back the floor tom only on the closing crash.
     end = round(times[-1] * R)
     t[end - 2400 : end - 480] *= np.linspace(1, 0.63, 1920)[:, None]
     t[end - 480 :] *= 0.63
-    cym = norm(hp(read("metal"), 570), 0.043)
-    air = norm(hp(read("ambient"), 138), 0.058)
-    return room(k + s + t, 0.10, 0.26) + air + cym
+    cym = norm(hp(read("metal"), 570), 0.041)
+    air = norm(hp(read("ambient"), 138), 0.060)
+    return room(k + s + t, 0.12, 0.31) + air + cym
 
 
 def guitars(looser=False, *, prefix=None, texture="textureamp"):
@@ -171,12 +171,12 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
         z = eq(eq(z, 825, 1, -1.8), 3300, 1.4, 1.6)
         gs.append(norm(z))
     g = np.stack(gs, axis=1)
-    extra = norm(lp(hp(cab(read(texture), "2xV30"), 145), 4900), 0.19)
-    g = room(g * 0.91 + g[:, ::-1] * 0.09 + extra[:, None], 0.119, 0.215)
+    extra = norm(lp(hp(cab(read(texture), "2xV30"), 145), 4900), 0.085)
+    g = room(g * 0.91 + g[:, ::-1] * 0.09 + extra[:, None], 0.14, 0.215)
     if looser:
-        z = eq(eq(eq(g, 110, 1.7, 2.6), 710, 1.05, -1.8), 3430, 2, -1.3)
-        return eq(eq(z, 4080, 3.8, 2.4), 5450, 3.3, -5.5)
-    return eq(eq(eq(g, 110, 1.7, 2.3), 785, 1.15, -1.9), 3430, 2, -1.3)
+        z = eq(eq(eq(g, 164, 1.94, 6.1), 730, 0.8, -6.5), 2500, 1.9, -3.7)
+        return eq(eq(z, 3930, 3.8, 3.9), 5450, 2.3, -6.5)
+    return eq(eq(eq(g, 110, 1.7, 2.3), 785, 1.15, -1.9), 2500, 1.9, -3.7)
 
 
 def bass():
@@ -211,7 +211,7 @@ def mix(g, b, d):
         ],
         [1, 1, 1.14, 1.11, 1, 1, 0.82, 0.62, 0.67, 1.025, 1.025, 0.94, 0.54],
     )[:, None]
-    x = g * 0.198 + b[:, None] * 0.127 + d[: len(g)] * 1.029
+    x = g * 0.208 + b[:, None] * 0.127 + d[: len(g)] * 1.029
     x = hp(eq(x, 335, 1.6, -1.8), 34)
     x[:8200] = 0
     x[8200:11100] *= np.linspace(0, 1, 2900)[:, None]

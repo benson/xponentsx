@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["numpy==2.4.6", "scipy==1.17.1", "mido==1.3.3", "pedalboard==0.9.26", "soundfile==0.14.0"]
 # ///
-"""Take 21. Run after render.py in the same scratch directory."""
+"""Take 22. Run after render.py in the same scratch directory."""
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -14,6 +14,7 @@ from scipy import signal as sg
 
 import render as r
 import score as sc
+from palm import palm, picks
 
 R = r.R
 
@@ -29,7 +30,7 @@ def groups(part):
     return a
 
 
-def bank(part, open_strings):
+def bank(part):
     p = deepcopy(part)
     p.events = [(t, m) for t, m in p.events if t < 0.03]
     slots = []
@@ -37,9 +38,7 @@ def bank(part, open_strings):
     chords = groups(part)
     for i, (at, art, notes) in enumerate(chords):
         slots.append(last)
-        p.note(
-            last - 0.034, 0.018, art - 3 if open_strings and art in [20, 21] else art
-        )
+        p.note(last - 0.034, 0.018, art)
         # Keep every control with the stroke that generated it, including
         # returns from bends that fall near the next pick.
         start = part.strokes[i][2]
@@ -54,10 +53,9 @@ def bank(part, open_strings):
     return p, slots
 
 
-def make(pair):
-    j, op = pair
-    p, _ = bank(sc.parts[j], op)
-    r.sample(p, ("open" if op else "muted") + str(j))
+def make(j):
+    p, _ = bank(sc.parts[j])
+    r.sample(p, "muted" + str(j))
 
 
 def detect(x, art):
@@ -80,14 +78,14 @@ def detect(x, art):
     return onset + round(0.75 * np.clip(attack - onset, 4, 23))
 
 
-def material(j, op=False):
-    y = sg.resample_poly(r.read(("open" if op else "muted") + str(j))[:, j], 12, 11)
-    _, slots = bank(sc.parts[j], op)
+def material(j):
+    y = sg.resample_poly(r.read("muted" + str(j))[:, j], 12, 11)
+    _, slots = bank(sc.parts[j])
     for (t, art, notes), slot in zip(groups(sc.parts[j]), slots):
         sample = y[
             round(slot * R) : round((slot + 1.21) * R) if slot != slots[-1] else None
         ]
-        delay = detect(sample, art)
+        delay = 40 if art in (20, 21) else detect(sample, art)
         yield t, art, notes, sample, delay
 
 
@@ -97,9 +95,10 @@ def rhythm(j):
 
 def play_channel(j):
     dry = np.zeros(round(sc.DURATION * R), dtype=np.float32)
-    loose = np.zeros_like(dry)
     starts = rhythm(j)
-    for i, (stroke, ring) in enumerate(zip(material(j), material(j, True))):
+    deck = {20: picks(j), 21: picks(j + 2)}
+    count = 0
+    for i, stroke in enumerate(material(j)):
         _, art, notes, x, d = stroke
         begin, end = starts[i : i + 2]
         pos, length, _ = sc.parts[j].strokes[i]
@@ -136,21 +135,11 @@ def play_channel(j):
             sweep = np.clip((t - stop + 0.058) / 0.052, 0, 1)
             step = 2 ** (interval * (sweep * sweep * (3 - 2 * sweep)) / 12)
             wave = np.interp(np.cumsum(step) - 1, np.arange(len(x)), x)
-        dry[a:b] += wave * env
         if art in (20, 21):
-            y, delay = ring[-2:]
-            depth = 0.075 + 0.16 * np.clip((notes[0][2] - 88) / 38, 0, 1)
-            if art == 21:
-                depth *= 0.7
-            a = round(begin * R) - delay * 48
-            t = np.arange(a, b) / R
-            env = np.interp(
-                t - begin,
-                [0, 0.017, 0.072, stop - begin - 0.025, stop - begin + 0.035],
-                [0, 0.4, 1, 0.88, 0],
-            )
-            loose[a:b] += y[: b - a] * env * depth * 0.58
-    y = r.hp(dry + r.hp(loose, 140), 64)
+            wave = palm(j, count, pos, art, notes, t - begin, deck)
+            count += 1
+        dry[a:b] += wave * env
+    y = r.hp(dry, 64)
     r.amplify("timed-" + sc.parts[j].name, ("6505mxr", "5150")[j], j, y, R)
 
 
@@ -159,8 +148,8 @@ if __name__ == "__main__":
     # The quiet sustained guitar has 31 ms of pick lead-in.
     sf.write("timed-texture.wav", np.pad(amp[1488:], (0, 1488)), R, subtype="FLOAT")
     with ThreadPoolExecutor(3) as pool:
-        list(pool.map(make, [(0, False), (1, False), (0, True), (1, True)]))
+        list(pool.map(make, range(2)))
         list(pool.map(play_channel, range(2)))
     guitars = r.guitars(looser=True, prefix="timed-", texture="timed-texture")
-    sf.write("take21-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
-    sf.write("breakdown-21.wav", r.mix(guitars, r.bass(), r.kit()), R, subtype="PCM_24")
+    sf.write("take22-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
+    sf.write("breakdown-22.wav", r.mix(guitars, r.bass(), r.kit()), R, subtype="PCM_24")

@@ -1,10 +1,22 @@
 # xPONENTSx • breakdown
 
+[Take 22](breakdown-22.flac) keeps the 80 BPM riff from take 21. [Listen to the mix](breakdown-22.mp3), [guitars](guitars-22.mp3) or [drums](kit-22.mp3). There are new hi-hat closures, a rolling tom fill, short double-kick runs and a ride bell leading into half-time.
+
+[Isolated palm mutes](mutes-21-22.mp3) plays take 21 first and switches to take 22 at 0:06. Each half features 2.80–5.80 and 12.10–15.10, with open chords and the third guitar removed before mixing. The two mute-only performances were reamped separately, then matched to −15 LUFS each.
+
+### Palm mute comparison
+
+I compared 1:18–1:24 of [Monomanic](https://bbbrecords.bandcamp.com/track/monomanic) to 0:12.29–0:18.29 of each mix. I used six-source Demucs for all three and checked the two xPONENTSx guitar parts directly. In the separated guitars, the 10th to 90th percentile spread of 2.3–3.4 kHz energy in 10 ms windows was about 7 dB on Monomanic, 5 dB on take 21 and 7 dB on take 22. The riffs differ, and some bleed remains in the separated parts.
+
+To check for repeating attacks, I compared the unamplified rhythm guitars in fresh renders. I took 65 ms per low B mute starting 10 ms before each scheduled pick, high-passed at 2.2 kHz, divided each window by its Euclidean norm and took the maximum cross-correlation with each other window on the same guitar. With a threshold of 0.90, 26 of 65 strokes in take 21 had a close match. In take 22, 4 did. This measures waveform similarity, not perceived realism.
+
+I tested lower gain, individual dry mutes, a more sustained blend and several combinations of pick contact and damping. The final version retunes recordings from neighboring frets, rotates through upstrokes and downstrokes independently, lets a little unmuted string through the initial attack and dampens the pickups more quickly. The amplifier receives the assembled performance. The reference audio is excluded from the renders.
+
+### Earlier groove tests
+
 [Take 21](breakdown-21.flac) keeps the 80 BPM pulse. The kick leaves room for the backbeat in the first four bars. The right guitarist holds through several runs that the left keeps picking. The two players trade the lead into each phrase. The guitar render carries the slides and bend returns through to the end of each stroke. The mix brings up the drum room microphones and eases off the kick click.
 
 [Volume-matched comparison](groove-20-21.mp3) starts with take 20 and switches to [take 21](breakdown-21.mp3) at 0:22. Both excerpts measure −17.5 LUFS. In take 20 all 60 pitched attacks on the left guitar fell within 12 ms of a kick trigger and all 61 kicks used the hardest velocity layer. Take 21 has 52 kicks, with 34 in that layer. The kit rotates between multiple recordings within each layer.
-
-### Earlier groove tests
 
 [Take 20](breakdown-20.flac) is in 4/4 at 80 BPM. The cymbals mark the quarters, with the snare on two and four until the half-time section at 0:12.29. The kick and guitar accents use straight sixteenths. The pick scrape floats over the fill.
 
@@ -44,13 +56,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 21.
+Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 22. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py
