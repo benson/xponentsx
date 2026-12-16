@@ -62,7 +62,7 @@ def palm(j, index, pos, art, notes, t, deck):
     # Change the contact point across a phrase. A little free string through
     # the palm brings back the ring between consecutive downstrokes.
     free = pick("Sus_Up" if art == 21 else "Sus_Down", source, (index + j) % 3 + 1)
-    ring = 0.016 + 0.024 * force + (0.016 if pos in (2, 14, 34, 54, 66) else 0)
+    ring = 0.024 + 0.041 * force + (0.016 if pos in (2, 14, 34, 54, 66) else 0)
     # The wrist opens slightly as the pick clears the string and comes back
     # down sooner on the short return strokes. Leave the pick onset in place.
     landing = (0.025 if art == 21 else 0.044 if strong else 0.036) + 0.008 * j
@@ -99,7 +99,7 @@ def palm(j, index, pos, art, notes, t, deck):
     )
     y += r.hp(rasp, 1100) * (0.023 if art == 21 else 0.044 if strong else 0.032)
     if art == 21:
-        y *= np.exp(-np.maximum(0, t - 0.049) * 7)
+        y *= np.exp(-np.maximum(0, t - 0.049) * 2.9)
 
     if len(notes) > 1:
         fifth, at = recording("Mute_Down", 42, (index + j) % 3 + 1, j)

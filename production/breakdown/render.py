@@ -75,7 +75,7 @@ def amplify(name, model, ch, y, s):
     if name.startswith("timed-"):
         y = hp(y, 105 if ch == 0 else 89)
         y = eq(y, 1120 if ch == 0 else 910, 1.2, 3 if ch == 0 else 1.6)
-        y = norm(y, 0.0078 if ch == 0 else 0.0073)
+        y = norm(y, 0.0118 if ch == 0 else 0.0133)
     else:
         y = norm(y, 0.010 if ch == 0 else 0.012)
     sf.write(name + "di.wav", y, s, subtype="FLOAT")
@@ -237,7 +237,16 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
     gs = []
     for n, cap, trim in [("left", "UL_Cap", 1.272), ("right", "UR_Cap", 0.371)]:
         y = read(prefix + n + "amp")
+        # Parallel fuzz into a lower speaker. Push the quieter string noise
+        # harder here and leave the attack on the main mic intelligible.
+        dry = read(prefix + n + "di")
+        pre = eq(hp(dry, 132), 840, 0.72, 3.5)
+        pushed = sg.resample_poly(pre, 4, 1) * 480
+        dirt = np.tanh(pushed + 0.18) - np.tanh(0.18)
+        dirt = sg.resample_poly(dirt, 1, 4)[: len(dry)]
+        bottom = cab(hp(dirt, 92), "LR_Cap" if n == "right" else "LL_Cap")
         z = hp(cab(y, cap), 84)
+        z += norm(lp(hp(bottom, 155), 5080), 0.46)
         z = eq(z, 4080, 2.8, 2.7 if n == "left" else 3.5)
         z = eq(eq(z, 305, 1.12, -6.3), 1850, 1.3, trim)
         # The driven amp flattens the level difference between return
@@ -261,7 +270,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
                 else 1
             )
             stop = (
-                0.67
+                0.93
                 if step in (2, 14, 26, 34, 50, 66, 74, 86, 98, 103, 114, 118)
                 else 0.96
             )
@@ -272,15 +281,15 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
             )
         gs.append(norm(z * gain))
     g = np.stack(gs, axis=1)
-    extra = norm(lp(hp(cab(read(texture), "2xV30"), 180), 4700), 0.072)
+    extra = norm(lp(hp(cab(read(texture), "2xV30"), 180), 4700), 0.129)
     # A quieter room pickup shares some of the far speaker with each side.
     bleed = lp(hp(g[:, ::-1], 180), 5100)
     for tap, gain in [(0.007, 0.057), (0.0135, -0.046), (0.023, 0.035)]:
         lag = round(tap * R)
         g[lag:] += gain * bleed[:-lag]
-    g = room(0.975 * g + 0.025 * g[:, ::-1] + extra[:, None], 0.146, 0.36)
-    g = eq(eq(g, 148, 1.72, 4.35), 655, 0.87, -4.2)
-    g = eq(eq(g, 3320, 2.8, -2.1), 5950, 1.65, -8.2)
+    g = room(0.975 * g + 0.025 * g[:, ::-1] + extra[:, None], 0.226, 0.4)
+    g = eq(eq(g, 148, 1.72, 4.35), 655, 0.87, -3.2)
+    g = eq(eq(g, 3320, 2.8, -2.1), 5950, 1.65, -7.4)
     g = eq(eq(g, 1060, 1.42, -0.8), 2220, 1.82, -2.25)
     # Ease the cabinet resonance back between downstrokes.
     body = sg.sosfiltfilt(sg.butter(2, 320, fs=R, output="sos"), g, axis=0)
@@ -292,7 +301,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp"):
     g += (
         body
         * np.interp(
-            weight / body.std(), [0.12, 0.48, 1.1, 1.7], [-0.38, -0.22, 0.018, 0.075]
+            weight / body.std(), [0.12, 0.48, 1.1, 1.7], [-0.08, -0.04, 0.018, 0.075]
         )[:, None]
     )
     return norm(g, 1.01)
@@ -303,9 +312,9 @@ def bass():
     clean = lp(hp(x, 46), 300)
     grit = hp(x, 145)
     # Oversample the driven channel, keeping a separate clean low end.
-    grit = sg.resample_poly(np.tanh(sg.resample_poly(grit, 3, 1) * 22), 1, 3)
-    grit = lp(eq(grit, 750, 1.6, -3.2), 3120)
-    y = norm(eq(clean, 98, 1.25, 3)) + 0.75 * norm(grit)
+    grit = sg.resample_poly(np.tanh(sg.resample_poly(grit, 3, 1) * 39), 1, 3)
+    grit = lp(eq(grit, 750, 1.6, -2.8), 3670)
+    y = norm(eq(clean, 98, 1.25, 3)) + 0.81 * norm(grit)
     return norm(comp(y * 0.13, -19, 4, 9, 112))
 
 
@@ -337,8 +346,10 @@ def mix(g, b, d):
             (18.28, 1.1),
             (18.56, 1),
             (24.45, 1),
-            (26, 0.94),
-            (27.9, 0.55),
+            (26, 0.98),
+            (28, 0.89),
+            (29.85, 0.62),
+            (31.35, 0.34),
         ]
     )
     drums = curve(
@@ -365,13 +376,13 @@ def mix(g, b, d):
             (12.6, 1),
         ]
     )
-    b += hp(b, 520) * 0.62 * (bass_ride[:, 0] - 1)
+    b = b + hp(b, 520) * 0.62 * (bass_ride[:, 0] - 1)
     x = g * strings * 0.205 + b[:, None] * 0.134 * bass_ride + d[: len(g)] * drums
     x = hp(eq(x, 340, 1.6, -1.4), 33)
     x = room(x, 0.098, 0.38)
     x[:8200] = 0
     x[8200:11100] *= np.linspace(0, 1, 2900)[:, None]
-    x[-64600:] *= np.cos(np.linspace(0, np.pi / 2, 64600))[:, None] ** 2
+    x[-104000:] *= np.cos(np.linspace(0, np.pi / 2, 104000))[:, None] ** 2
     y = comp(x, -10, 1.8, 24, 125)
     x = drive(0.35 * x + 0.65 * norm(y, x.std()), 0.69)
     return x * 0.86 / abs(x).max()

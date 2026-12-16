@@ -1,5 +1,24 @@
 # xPONENTSx • breakdown
 
+[Take 26](breakdown-26.mp3) keeps take 25’s riff and drum performance. [Lossless mix](breakdown-26.flac) · [Guitars alone](guitars-26.mp3)
+
+[Level-matched comparison](comparison-25-26.mp3) switches from take 25 to 26 at 0:12. Each half plays 0:06.20–0:12.20 and 0:18.20–0:24.20. Both halves measure −15 LUFS after encoding. The full mix includes the extended ending at 0:24.29.
+
+### String decay and distortion
+
+I tried extra amp drive on its own, longer releases on their own, then several combinations with parallel fuzz and ringing harmonics. Extra gain left the abrupt gaps intact. Take 25 stacked several fades on the same chord. In take 26 the low string damps first, the upper strings keep sounding through the next attack, and the two players let go at different times. A parallel fuzz signal goes through a second speaker impulse on each side. The bass holds across more of the stops. The closing chord has just over seven seconds to decay.
+
+I checked the scored guitar, bass and drum attacks against take 25. The times, notes and velocities match. To check the decay I measured stereo RMS on the isolated guitar MP3s at four exposed stops. The figures compare the 400–500 ms window with the first 100 ms from each listed time. They describe these particular stops, including room sound.
+
+| Start in seconds | Take 25 | Take 26 |
+| --- | ---: | ---: |
+| 9.660 | −21.4 dB | −2.2 dB |
+| 10.790 | −19.9 dB | −1.3 dB |
+| 19.600 | −25.7 dB | −5.5 dB |
+| 22.415 | −23.4 dB | −3.1 dB |
+
+### Previous take
+
 [Take 25](breakdown-25.mp3) expands the riff to eight bars in 4/4 at 80 BPM. [Lossless mix](breakdown-25.flac) · [Guitars](guitars-25.mp3) · [Bass and drums](rhythm-25.mp3)
 
 [Level-matched comparison](comparison-24-25.mp3) plays the first six bars of each take, from 0:00.18 to 0:18.18. Take 25 starts at 0:18. Both halves measure −18 LUFS after encoding.
@@ -112,13 +131,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders cymbals, toms, their room microphones, bass and sustained guitar. For older source versions use eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders cymbals, toms, their room microphones, bass and sustained guitar. For older source versions use 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, kick and snare microphones, guitar and rhythm section bounces and 24-bit master for take 25. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, kick and snare microphones, guitar and rhythm section bounces and 24-bit master for take 26. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py
