@@ -202,9 +202,9 @@ def play(pos, k, length, art=17, vel=124, voicing=7, side=None):
         # Lean into the onset of a run and drag the last heavy stroke.
         if pos in (8, 22, 37, 46, 54, 64, 76, 96, 106, 122):
             lag -= 9 if j == 0 else 6
-        if pos in (12, 26, 50, 66, 84, 98, 116):
+        if pos in (12, 50, 66, 84, 98):
             lag += 5 if j == 0 else 10
-        if pos in (39, 47, 55, 103, 126, 127):
+        if pos in (39, 55, 103, 126, 127):
             lag -= 8
         start = groove(pos) + lag / 1000 + vary(-0.004, 0.004)
         duration = length * 0.1875 + (0.014 if j else 0)
@@ -214,9 +214,7 @@ def play(pos, k, length, art=17, vel=124, voicing=7, side=None):
         key = 35 + k
         v = vel + vary(-4, 3)
         p.note(start, duration, key, v)
-        if art == 20 and (
-            pos in (0, 32, 64, 96, 112) or (j and pos in (14, 24, 50, 74, 106, 118))
-        ):
+        if art == 20 and (pos in (32, 64, 96) or (j and pos in (50, 106, 118))):
             p.note(start + 0.004, duration, key + 7, v - 6)
         if voicing and art == 17:
             p.note(start + vary(0.002, 0.007), duration, key + voicing, v - 4)
@@ -233,85 +231,97 @@ def play(pos, k, length, art=17, vel=124, voicing=7, side=None):
 
 
 # fmt: off
-slides={12:2,42:1,44:2,78:2,110:2}
+slides={12:2,44:2}
+shifts=({8,40,122},{40})
+
 
 def pair(at):
     play(at,0,.92,20,126)
     play(at+1,0,.87,21,102)
 
-def hook(q):
-    play(q,0,1.88,20,126)
-    play(q+2,0,1.28,20,108)
-    play(q+4,1,1.8 if q==0 else .92)
-    if q==0:
-        play(6,0,1.78,20,118)
-    else:
-        play(37,0,.86,20,109)
-        play(38,0,.83,21,97)
-        play(39,0,.9,20,110)
-    for d,k in [(8,4),(10,3),(12,1)]:
-        if q:
-            play(q+d,k,1.85,side=0)
-            play(q+d,k+7,1.89,17,119,5,1)
-        else:
-            play(q+d,k,1.92)
-    if q:
-        pair(q+14)
-    else:
-        play(14,0,1.25,20,117)
-
-hook(0)
-play(16,0,3.82)
-play(20,1,1.84,17,126,6)
-play(22,0,1.53,20,114)
-play(24,0,1.34,20)
-play(26,0,1.18,20,106)
+# The opening chord runs through the first snare. Two short chugs answer it.
+play(0,0,5.93)
+pair(6)
+play(8,4,3.91,side=0)
+play(8,4,1.88,side=1)
+play(10,3,1.91,17,111,7,1)
+play(12,1,1.88)
+play(14,0,5.91)
+play(20,1,1.89,17,126,6)
+play(22,0,5.9,side=0)
+play(22,0,1.85,20,121,side=1)
+play(24,0,3.88,side=1)
 play(28,0,1.86,side=0)
 play(28,3,1.95,10,126,0,1)
 play(30,6,1.80,28,124,0)
-hook(32)
-pair(48)
+
+# On the repeat the two players trade the short pickups.
+play(32,0,3.93,side=0)
+play(32,0,1.88,20,126,side=1)
+play(34,0,1.28,20,108,side=1)
+play(36,1,.94)
+play(37,0,2.91,side=1)
+play(37,0,.93,20,118,side=0)
+play(38,0,.91,21,104,side=0)
+play(39,0,.89,20,110,side=0)
+play(40,4,3.92,side=0)
+play(40,11,3.93,17,119,5,1)
+play(44,1,1.85,side=0)
+play(44,8,1.89,17,119,5,1)
+play(46,0,3.88,side=0)
+play(46,0,1.82,20,115,side=1)
+play(48,0,1.92,20,126,side=1)
 play(50,0,1.09,20)
 play(54,0,.88,20,117,side=0)
 play(55,0,.87,21,101,side=0)
 play(56,0,1.27)
 
-
-def stomp(q):
-    pair(q)
-    play(q+2,0,1.34,20,115)
-    play(q+4,1,1.83,17,126,6)
-    if q==64:
-        play(70,0,3.89)
-    else:
-        play(102,0,.91,20,126)
-        play(103,0,.89,21,107)
-    play(q+10,0,1.37,20,123)
-    play(q+12,3,1.84)
-    play(q+14,1,1.74)
-
-stomp(64)
+pair(64)
+play(66,0,1.94)
+play(68,1,1.83,17,126,6)
+play(70,0,5.93)
+play(76,3,3.91)
 play(80,0,3.9,side=0)
 play(80,5,3.95,10,126,0,1)
 play(84,1,1.81,17,125,6)
-play(86,0,3.86,17,125,7,0)
-play(86,0,1.15,20,125,7,1)
-pair(90)
+play(86,0,5.93,side=0)
+play(86,0,3.93,side=1)
+play(90,0,1.82,20,122,side=1)
 play(92,3,3.93,17,124,6)
-stomp(96)
-play(112,0,1.83,20,126)
-play(114,0,1.43,20,111)
-play(116,1,1.83,17,126,6)
+play(96,0,3.9,side=0)
+play(96,0,.92,20,126,side=1)
+play(97,0,.87,21,102,side=1)
+play(98,0,1.83,20,115,side=1)
+play(100,1,1.83,17,126,6)
+pair(102)
+play(106,0,1.4,20,123)
+play(108,3,3.91)
+play(112,0,5.87)
 play(118,0,1.06,20,127)
-play(122,4,1.94)
-play(124,3,1.93)
+play(122,4,3.91,side=0)
+play(122,4,1.92,side=1)
+play(124,3,1.90,17,120,7,1)
 pair(126)
 play(END,0,34.4,17,126)
 
 # The bass has its own phrasing, holding pedal tones under the moving
 # guitars. The short run in bar four answers a single unaccompanied guitar.
+# Preserve the last take's bass offsets in milliseconds so changes to
+# guitar picking can no longer shift the bass player's timing.
+bass_offset = {
+    0: 11.393, 4: 8.0541, 6: -5.0683, 8: 5.4575, 12: 7.4698, 14: -3.8044,
+    15: 1.1686, 16: 2.0235, 20: 3.8795, 22: -0.2556, 27: -5.7428, 28: 7.0208,
+    30: -6.7268, 32: 4.9226, 36: 2.3317, 37: -5.0729, 40: 3.071, 42: -7.4084,
+    44: 9.7891, 46: -3.4565, 48: 4.3037, 56: 11.9248, 58: 1.1696, 60: 8.8059,
+    61: 1.3296, 63: -0.0689, 64: 8.573, 68: 7.2731, 70: -4.984, 73: -3.7149,
+    74: -3.1557, 76: 6.1146, 78: 1.0228, 80: 5.6295, 83: 1.2687, 84: 11.7107,
+    86: 0.4789, 90: -5.4214, 92: 5.1466, 94: -5.4634, 96: 7.5576, 100: 3.3417,
+    102: -6.0709, 106: -2.4789, 108: 9.1884, 110: -5.6042, 112: 6.5299, 116: 2.9566,
+    118: -6.5507, 122: 1.0064, 124: 11.5356, 126: -3.4722, 128: 2.5498,
+}
+
 def low(pos,k,length,v=122,art=24):
-    t=groove(pos)+vary(-.004,.006)+(.006 if pos%4==0 else -.004)
+    t=groove(pos)+bass_offset[pos]/1000
     bass_part.note(t-.034,.018,art)
     bass_part.note(t,length*.1875,35+k,v)
     bass_part.bend(t-.005,-1700)
