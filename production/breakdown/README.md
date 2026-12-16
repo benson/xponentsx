@@ -1,5 +1,19 @@
 # xPONENTSx • breakdown
 
+[Take 32](breakdown-32.mp3) varies the kick doubles while keeping the riff at 80 BPM. [Lossless mix](breakdown-32.flac) · [Isolated kick](kick-32.mp3) · [Drums](kit-32.mp3)
+
+[Kick comparison](kicks-31-32.mp3) and [full mix comparison](comparison-31-32.mp3) switch from take 31 to 32 at 0:15. Each half plays 0:05.68–0:13.18 then 0:15.12–0:22.62. The isolated kick includes the close and room paths before the shared drum processing. Each half measures −20 LUFS for the kick and about −15 LUFS for the band.
+
+### Kick doubles
+
+I tried seven versions, starting with lighter compression alone, then changing the accents, moving the second pedal closer to the next downstroke and comparing different blends of the kit microphones. The final version keeps all 60 kick strokes. The left foot sets up three quick pairs at 6.18, 16.33 and 20.81 seconds. The original guitar, bass and hand parts stay in place. The bass still dips under the new kick attacks.
+
+The earlier compressor made the quieter pedal sound nearly identical across hits. On the processed close path, the first 16 ms of each of the 15 left strokes spanned 1.4 dB on take 31 and 3.8 dB on take 32, measured as RMS after a 1.6 kHz high-pass filter. The decay now uses the room and overhead recordings from the same strike. I removed the extra floor tom underneath the kick.
+
+I listened to short clusters in the six-source Demucs drum estimates from the same six passages listed under take 31, extending each to 20 seconds. I compared the first 24 seconds of both of our mixes the same way. For a timing check I looked for peaks in 36–110 Hz energy, smoothed over 40 ms, and estimated each onset from its leading edge. I kept adjacent onsets 80–215 ms apart with less than 6 dB difference in the first 70 ms of low-band energy. The central 80% of these gaps covered 179–196 ms on take 31 and 108–203 ms on take 32. Division of Mind and Discontent both had short bursts alongside longer gaps. The songs have different tempos and subdivisions, and this method can pick up toms and bleed. These are listening guides, not transcriptions. None of the reference audio is in the renders.
+
+### Previous take
+
 [Take 31](breakdown-31.mp3) revises the drum performance and the microphone blend. [Lossless mix](breakdown-31.flac) · [Drums alone](kit-31.mp3)
 
 [Drum comparison](drums-30-31.mp3) and [full mix comparison](comparison-30-31.mp3) switch from take 30 to 31 at 0:15. Each half plays 0:09.18–0:24.18. The drum halves measure −17 LUFS each and the full mixes −15 LUFS each. The drum solos come directly from the kit, through the same mix processing with the other instruments muted.
@@ -208,13 +222,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders toms, bass and sustained guitar. For older source versions use 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders toms, bass and sustained guitar. For older source versions use 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-Run the second pass in the same directory to render the individual strokes, kick, snare and cymbal microphones, guitar, drum and rhythm section bounces and 24-bit master for take 31. Keep palm.py next to timing.py and preserve the original sample folder structure.
+Run the second pass in the same directory to render the individual strokes, kick, snare and cymbal microphones, guitar, kick, drum and rhythm section bounces and 24-bit master for take 32. Keep palm.py next to timing.py and preserve the original sample folder structure.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py

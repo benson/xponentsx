@@ -172,9 +172,18 @@ def shells(snare_speed=0.963, kick_speed=0.858):
         else:
             close = mic(piece)
             speed = kick_speed
-        x = np.stack([close, mic("AmbL"), mic("AmbR")], axis=1)
+        far = np.stack([mic("AmbL"), mic("AmbR")], axis=1)
+        if piece != "Snare":
+            overhead = np.stack([mic("OHL"), mic("OHR")], axis=1)
+            far += 36 * hp(overhead, 295)
+        x = np.column_stack([close, far])
         return sg.resample_poly(x, 160, round(147 * speed), axis=0)
 
+    # Keep take 31's snare performance independent of pedal changes.
+    # fmt: off
+    snare_takes = iter([49,27,49,55,19,31,56,27,28,56,22,53,28,52,55,
+                        49,38,49,20,49,54,24,40,39,56,25,55,51,38,51])
+    # fmt: on
     last = {}
     for at, msg in sorted(
         kick.events + snare.events + ghost.events, key=lambda e: e[0]
@@ -184,67 +193,29 @@ def shells(snare_speed=0.963, kick_speed=0.858):
         piece = {38: "Snare", 35: "KdrumL", 36: "KdrumR"}[msg.note]
         v = msg.velocity
         if piece == "Snare":
-            choices = (
-                range(48, 57)
-                if v >= 115
-                else range(35, 48)
-                if v >= 84
-                else range(17, 35)
-            )
+            index = next(snare_takes)
             col = 0
         else:
             top = 25 if msg.note == 35 else 27
-            choices = range(top - 5, top + 1) if v >= 112 else range(12, 22)
+            choices = range(top - 5, top + 1) if v >= 116 else range(top - 12, top - 3)
             col = 3
-        index = int(
-            rng.choice(
-                [
-                    u
-                    for u in choices
-                    if u != last.get(piece) and not (piece == "KdrumR" and u == 19)
-                ]
+            index = int(
+                rng.choice(
+                    [
+                        u
+                        for u in choices
+                        if u != last.get(piece) and not (piece == "KdrumR" and u == 19)
+                    ]
+                )
             )
-        )
         last[piece] = index
         raw = take(piece, index)
         i = round(at * R)
         length = min(len(raw), len(output) - i)
         output[i : i + length, col : col + 3] += raw[:length] * (v / 124) ** (
-            1.55 if piece == "Snare" else 1.14
+            1.55 if piece == "Snare" else 1.02
         )
     return output[:, 0:1], output[:, 1:3], output[:, 3:4], output[:, 4:6]
-
-
-def kick_tail(close):
-    # The low floor tom holds a note after the kick mic falls away.
-    # Use the shell resonance only, with a shorter decay on fast pairs.
-    @lru_cache(maxsize=6)
-    def tom(index):
-        file = lib / f"drums/DrumGizmo/MuldjordKit/Samples/Tom4/{index}-Tom4-Tom4.flac"
-        x, rate = sf.read(file, frames=15500, dtype="float32")
-        x = sg.resample_poly(x, 160, round(160 * 0.80 * rate / R))
-        return norm(lp(hp(x, 35), 142))
-
-    events = sorted(
-        (round(at * R), msg.velocity)
-        for at, msg in kick.events
-        if msg.type == "note_on"
-    )
-    out = np.zeros_like(close)
-    guide = lp(close[:, 0], 102)
-    for n, (start, vel) in enumerate(events):
-        gap = (events[n + 1][0] - start) / R if n + 1 < len(events) else 1
-        duration = min(0.278, gap * 0.78)
-        t = np.arange(round(R * duration)) / R
-        x = tom((9, 7, 10, 8, 11, 6)[n % 6])[: len(t)]
-        # Match polarity in the overlap so that a drum reinforces the kick.
-        area = slice(round(0.013 * R), round(0.048 * R))
-        sign = np.sign(guide[start : start + len(t)][area] @ x[area])
-        env = np.interp(
-            t / duration, [0, 0.08, 0.23, 0.47, 0.75, 1], [0, 0.16, 1, 0.69, 0.24, 0]
-        )
-        out[start : start + len(t), 0] += x * env * sign * (vel / 127) ** 2
-    return norm(out)
 
 
 def cymbals():
@@ -307,28 +278,31 @@ def cymbals():
     return bus[:, :2], bus[:, 2:]
 
 
-def kit():
+def kit(*, kick_only=False):
     s, sr, k, kr = shells()
     # Keep the beater and shell separate so the first low half-cycle
     # doesn't trigger compression on the beater attack.
     click = hp(k, 1250)
-    click = norm(comp(norm(eq(click, 3470, 1.4, 4.2), 0.065), -16, 4, 0.94, 62), 0.044)
+    click = norm(comp(norm(eq(click, 3470, 1.4, 4.2), 0.027), -12, 2, 4.6, 58), 0.046)
     body = lp(eq(eq(hp(k, 43), 320, 1.28, -7.4), 69, 3.35, 8.9), 1350)
-    body = norm(comp(norm(eq(body, 113, 1.8, 1.8), 0.14), -16, 3.5, 9, 93), 0.218)
+    body = norm(comp(norm(eq(body, 113, 1.8, 1.8), 0.11), -14, 2.3, 13, 94), 0.226)
     # Saturate the shell independently, leaving the beater clear.
     punch = sg.resample_poly(
         np.tanh(3.7 * sg.resample_poly(body, 3, 1, axis=0)), 1, 3, axis=0
     )
-    k = drive(0.73 * body + 0.37 * punch + click, 0.86)
+    k = drive(0.77 * body + 0.32 * punch + click, 0.99)
     # Accentuate the downbeats without turning every heel stroke up.
     strength = accents(kick, [0, 0.006, 0.041, 0.098, 0.148], [0, 1, 1, 0.25, 0], 0.004)
-    k *= 0.73 + 0.39 * strength[:, None]
-    k += kick_tail(k) * 0.081
+    k *= 0.84 + 0.24 * strength[:, None]
+    # Carry the low resonance of each hit from the matching room mics.
+    k += norm(lp(hp(kr.mean(1, keepdims=True), 42), 125), 0.033)
+    kr = norm(comp(norm(hp(kr, 65), 0.1), -17, 3.8, 9, 114), 0.050)
+    if kick_only:
+        return k + kr
     s = eq(eq(eq(hp(s, 105), 525, 1.3, -6), 4590, 0.83, 10.5), 205, 2.0, 4.7)
     s = drive(norm(comp(norm(s, 0.081), -15, 3.1, 9, 117), 0.129), 0.73)
     sr = eq(hp(sr, 148), 720, 0.85, -4)
     sr = norm(comp(norm(sr, 0.105), -21, 5, 5, 112), 0.043)
-    kr = norm(comp(norm(hp(kr, 65), 0.1), -17, 3.8, 9, 114), 0.036)
     t = compress_drum(eq(read("toms")[: len(s)], 2750, 1, 3.6), 0.06, -12, 112)
     end = round(times[-1] * R)
     t[end - 2400 : end - 480] *= np.linspace(1, 0.63, 1920)[:, None]
