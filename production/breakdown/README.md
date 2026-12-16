@@ -1,5 +1,11 @@
 # xPONENTSx • breakdown
 
+[Take 20](breakdown-20.flac) is in 4/4 at 80 BPM. The cymbals mark the quarters, with the snare on two and four until the half-time section at 0:12.29. The kick and guitar accents use straight sixteenths. The pick scrape floats over the fill.
+
+[Take 19](breakdown-19.mp3) keeps take 18’s syncopation at the same steady 80 BPM. In take 18 the six measures run at 83.0, 84.2, 85.6, 77.6, 67.4 and 65.4 BPM.
+
+### Earlier timing test
+
 [Take 18](breakdown-18.flac) keeps the riff, bass, drum parts and amp settings from take 15. Each rhythm stroke is sampled separately, timed from the pick sound and allowed to overlap the next stroke before amplification. Small slides connect the descending chords. The deliberate rests at the drum fill and the half-time snare remain.
 
 [Timing comparison](timing-15-18.mp3) plays 11.80–19.60 of take 15, then take 18 at 0:08. Both excerpts measure −16 LUFS. The [isolated guitars](guitars-18.mp3) include both rhythm parts and the quieter overdub.
@@ -32,13 +38,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The renderer writes nine original MIDI parts and two alternate guitar performances, logs, dry tracks, amp outputs, isolated guitars and both 24-bit stereo masters there. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the drums, bass and sustained guitar. For older source versions use f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-For take 18 run this second step in the same directory. It reads the previous drum, bass and overdub tracks and renders new rhythm takes with the timing changes.
+Run the second pass in the same directory to render the individual strokes, isolated guitars and 24-bit master for take 20.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py
