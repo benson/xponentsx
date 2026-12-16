@@ -174,7 +174,12 @@ def shells(snare_speed=1.164, kick_speed=0.858):
         far = np.stack([mic("AmbL"), mic("AmbR")], axis=1)
         overhead = np.stack([mic("OHL"), mic("OHR")], axis=1)
         far += (12 if piece == "Snare" else 36) * hp(overhead, 295)
-        if piece != "Snare":
+        if piece == "Snare":
+            # Keep the two rack/floor mic responses to this very stroke.
+            # Their sympathetic ring persists when the top head is hit again.
+            spill = np.column_stack([mic("Tom1"), mic("Tom4")])
+            far += 9 * lp(hp(spill, 100), 1900)
+        else:
             # Carry the same pedal stroke through the underside mic.
             far -= 78 * hp(mic("Snare_bottom"), 830)[:, None]
         x = np.column_stack([close, far])
@@ -191,11 +196,15 @@ def shells(snare_speed=1.164, kick_speed=0.858):
         raise ValueError("Assign one snare recording to each stroke")
     snare_samples = iter(snare_takes)
     last = {}
-    for at, msg in sorted(
-        kick.events + snare.events + ghost.events, key=lambda e: e[0]
-    ):
-        if msg.type != "note_on":
-            continue
+    hits = sorted(
+        (
+            (at, msg)
+            for at, msg in kick.events + snare.events + ghost.events
+            if msg.type == "note_on"
+        ),
+        key=lambda e: e[0],
+    )
+    for pos, (at, msg) in enumerate(hits):
         piece = {38: "Snare", 35: "KdrumL", 36: "KdrumR"}[msg.note]
         v = msg.velocity
         if piece == "Snare":
@@ -218,9 +227,28 @@ def shells(snare_speed=1.164, kick_speed=0.858):
         raw = take(piece, index)
         i = round(at * R)
         length = min(len(raw), len(output) - i)
-        output[i : i + length, col : col + 3] += raw[:length] * (v / 124) ** (
-            1.10 if piece == "Snare" else 1.02
-        )
+        # The stick or beater interrupts the previous vibration on that head.
+        # The room and the other pedal keep ringing through the new impact.
+        force = (v / 124) ** (1.10 if piece == "Snare" else 1.02)
+        strike = raw[:length] * force
+        if piece == "Snare" and v < 117:
+            # A lower stroke carries less direct attack than the raised stick.
+            # Apply it only to this stroke, leaving the previous tail alone.
+            reduction = min(0.32, (117 - v) / 105)
+            strike[:3000, 0] *= 1 - reduction * np.interp(
+                np.arange(min(length, 3000)), [0, 80, 790, 2999], [0, 1, 1, 0]
+            )
+        for next_at, following in hits[pos + 1 :]:
+            gap = next_at - at
+            if gap > 0.55:
+                break
+            if following.note != msg.note:
+                continue
+            tail = strike[round(gap * R) :, 0]
+            pressure = (0.66 if piece == "Snare" else 0.42) * following.velocity / 127
+            tail *= 1 - pressure * np.minimum(np.arange(len(tail)) / 220, 1)
+            break
+        output[i : i + length, col : col + 3] += strike
     return output[:, 0:1], output[:, 1:3], output[:, 3:4], output[:, 4:6]
 
 
@@ -269,6 +297,20 @@ def kit_voices():
     def unit(a):
         return a / a[:7200].std()
 
+    # The bell and bow share a plate. Let the same motion carry into a
+    # return stroke even if the player changes the stick contact point.
+    previous = {}
+    loading = {}
+    for start, key, velocity in events:
+        plate = 51 if key == 53 else key
+        prior, strength = previous.get(plate, (-5 * R, 0))
+        elapsed = (start - prior) / R
+        damping = 0.46 if key in (42, 46) else 0.84
+        loading[start, key] = np.exp(-elapsed / damping) * strength
+        previous[plate] = start, velocity / 127
+        if key == 42:
+            previous.pop(46, None)
+
     tracks = {}
     for key, (name, strikes, level, pan) in voices.items():
         part = np.zeros((round(DURATION * R), 2), dtype="f")
@@ -284,11 +326,28 @@ def kit_voices():
                 # Preserve the full low ring on the direct mic. Let the live room
                 # and overheads carry the stick through the fast descent.
                 body = eq(eq(hp(spot, 47), 380, 1.1, -4.8), 4130, 1, 6.2)
+                # Give the quieter traveling hand less close stick attack
+                # while retaining the body heard in the overhead pair.
+                reach = np.clip((123 - v) / 24, 0, 1)
+                body = unit(body)
+                body *= (
+                    1
+                    - 0.34
+                    * reach
+                    * np.interp(np.arange(len(body)), [0, 780, 3300], [1, 1, 0])[
+                        :, None
+                    ]
+                )
+                # Damp only the old direct mic when a player comes back
+                # to the same head. Its overhead and room sound carries on.
+                repeat = next((n - start for n, _ in strokes if n > start), len(body))
+                tail = body[repeat:]
+                tail *= 1 - 0.52 * np.minimum(np.arange(len(tail)) / 240, 1)[:, None]
                 y = (
-                    unit(body)
+                    body
                     + 0.39 * unit(hp(oh, 275))
-                    + 0.55 * unit(hp(far, 108))
-                    - 0.102 * unit(hp(x[:, 5:6], 800))
+                    + 0.58 * unit(hp(far, 108))
+                    - 0.14 * unit(hp(x[:, 5:6], 800))
                 )
                 if start > (times[-1] - 0.04) * R:
                     y *= 0.67
@@ -321,6 +380,20 @@ def kit_voices():
                     ]
                     / 20
                 )
+                # A cymbal already in motion gives less resistance. Ease
+                # the stick attack on the lighter rebounds. The metal still
+                # blooms under the next stroke and the room carries through.
+                pressure = loading[start, key] * np.clip((128 - v) / 36, 0, 1)
+                rise_time = np.interp(
+                    t, [0, 0.028, 0.118, 0.33, 0.72], [0, 0, 0.50, 1, 0]
+                )
+                y *= 1 + 0.56 * loading[start, key] * rise_time[:, None]
+                y *= (
+                    1
+                    - 0.58
+                    * pressure
+                    * np.interp(t, [0, 0.035, 0.105, 0.25], [1, 1, 0.38, 0])[:, None]
+                )
                 if key == 46:
                     # Pressure from the foot tightens the open pair before
                     # contact. The previous hit dies across the closing stroke.
@@ -331,7 +404,7 @@ def kit_voices():
                             [-0.089, -0.024, 0, 0.024, 0.112],
                             [1, 0.75, 0.31, 0.1, 0],
                         )[:, None]
-                y *= (v / 124) ** (1.08 if hat else 1.26)
+                y *= (v / 124) ** (1.38 if hat else 1.55)
             size = min(len(y), len(part) - start)
             part[start : start + size] += y[:size] * level
         if is_tom:
@@ -342,7 +415,7 @@ def kit_voices():
     # prints add back to the exact bus, preserving quieter answers.
     for family, level, threshold, attack, release in [
         (True, 0.080, -11, 12, 137),
-        (False, 0.082, -18, 10, 123),
+        (False, 0.082, -16, 17, 147),
     ]:
         keys = [n for n in tracks if n.startswith("Tom") == family]
         dry = sum(tracks[n] for n in keys)
@@ -368,7 +441,7 @@ def kit(*, kick_only=False, snare_only=False, stems=None):
     k = drive(0.77 * body + 0.32 * punch + click, 0.99)
     # Accentuate the downbeats without turning every heel stroke up.
     strength = accents(kick, [0, 0.006, 0.041, 0.098, 0.148], [0, 1, 1, 0.25, 0], 0.004)
-    k *= 0.84 + 0.24 * strength[:, None]
+    k *= 0.79 + 0.29 * strength[:, None]
     # Carry the low resonance of each hit from the matching room mics.
     k += norm(lp(hp(kr.mean(1, keepdims=True), 42), 125), 0.033)
     kr = norm(comp(norm(hp(kr, 65), 0.1), -17, 3.8, 9, 114), 0.050)
@@ -479,7 +552,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
         lift = np.interp(
             energy / dry.std(),
             [0, 0.15, 0.52, 1, 1.8, 3.5],
-            [0.68, 0.71, 0.87, 1.0, 1.14, 1.23],
+            [0.72, 0.78, 0.93, 1.0, 1.11, 1.19],
         )
         # The pick and the ringing chord have very different treble
         # envelopes before the amp. Use the clean pickup to follow them.
@@ -516,7 +589,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
         lag = round(tap * R)
         g[lag:] += gain * bleed[:-lag]
     g = room(g + extra[:, None], 0.075, 0.32)
-    g = eq(eq(g, 148, 1.6, 5.83), 655, 0.87, -2.74)
+    g = eq(eq(g, 148, 1.6, 6.32), 655, 0.87, -2.9)
     g = eq(eq(g, 3320, 2.8, -2.1), 5950, 1.65, -5.9)
     g = eq(eq(g, 1060, 1.42, -0.8), 2220, 1.82, -2.1)
     # Ease the cabinet resonance back between downstrokes.
@@ -529,7 +602,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
     g += (
         body
         * np.interp(
-            weight / body.std(), [0.12, 0.48, 1.1, 1.7], [-0.30, -0.17, 0.05, 0.265]
+            weight / body.std(), [0.12, 0.48, 1.1, 1.7], [-0.18, -0.09, 0.07, 0.225]
         )[:, None]
     )
     return norm(g, 1.01)
@@ -629,7 +702,44 @@ def bass_amp(x, exercise=None):
     )
 
 
-def mix(g, b, d, *, knee=1.23):
+def rehearsal(guitar, bass, drums):
+    # Separate close and room paths. Tap times in milliseconds include
+    # the extra distance to each of the two room mics.
+    x = guitar + bass[:, None] + drums
+    if not np.any(drums) or not np.any(guitar):
+        return x
+    t = np.arange(len(x)) / R
+    voltage = np.sin(2 * np.pi * 60 * t) + 0.48 * np.sin(2 * np.pi * 120 * t + 0.31)
+    hiss = np.random.default_rng(37).standard_normal(x.shape).astype("f")
+    idle = 0.00032 * voltage[:, None] + 0.00038 * lp(hp(hiss, 900), 8200)
+    cabinets = guitar + bass[:, None] + idle
+    # Close mic spill and early reflections of the four sources.
+    bounce = np.zeros_like(x)
+    for source, taps in [
+        (cabinets[:, 0], [(4.6, 9.1, 0.86), (10.1, 15.3, 0.51), (19.8, 16.6, -0.32)]),
+        (cabinets[:, 1], [(8.2, 5.3, 0.9), (13.7, 9.2, 0.48), (17.1, 22.7, -0.35)]),
+        (drums.mean(1), [(7.8, 7.1, 0.62), (11.3, 13.2, -0.43), (23.2, 19.8, 0.36)]),
+    ]:
+        for left, right, gain in taps:
+            for ch, delay in enumerate((left, right)):
+                lag = round(delay * 0.001 * R)
+                bounce[lag:, ch] += source[:-lag] * gain
+    bounce = lp(hp(bounce, 124), 5250)
+    # Cabinet pressure excites the two heads. Only the sympathetic sound
+    # reaches the return, under the actual drum room microphones.
+    for f, q in [(121, 23), (227, 32)]:
+        b, a = sg.iirpeak(f, q, fs=R)
+        bounce += 0.30 * sg.lfilter(b, a, cabinets, axis=0)
+    diffuse = room(bounce, 1, 0.285) - bounce
+    distant = norm(bounce + 0.87 * diffuse, 0.094)
+    # Leave the room mics open during the trading of stops in bar four.
+    send = np.interp(t, [9.6, 10.1, 11.4, 12.26], [0.86, 1.13, 1.21, 0.86])
+    return x + send[:, None] * (
+        idle + norm(comp(distant, -27, 4.3, 5, 87), 0.16 * x.std())
+    )
+
+
+def mix(g, b, d, *, knee=0.98):
     t = np.arange(len(g)) / R
 
     def curve(points):
@@ -688,13 +798,27 @@ def mix(g, b, d, *, knee=1.23):
         ]
     )
     b = b + hp(b, 520) * 0.62 * (bass_ride[:, 0] - 1)
-    x = g * strings * 0.298 + b[:, None] * 0.165 * bass_ride + d[: len(g)] * drums
+    # The left guitar answers alone here. Let its pick rasp come
+    # through without turning up the low chord or the bass reply.
+    answer = curve(
+        [
+            (0, 0),
+            (9.47, 0),
+            (9.69, 0.27),
+            (10.32, 0.36),
+            (10.72, 0.39),
+            (10.8, 0.11),
+            (11.3, 0),
+            (12.15, 0),
+            (12.27, 0.17),
+            (12.72, 0),
+        ]
+    )
+    g = g + hp(g, 1450) * answer
+    x = rehearsal(g * strings * 0.298, b * 0.165 * bass_ride[:, 0], d[: len(g)] * drums)
     x = hp(eq(x, 340, 1.6, -1.4), 33)
-    # A short compressed room return shared by the whole band.
-    ambience = room(x, 1, 0.24) - x
-    ambience = eq(lp(hp(ambience, 145), 4800), 620, 1, -2.9)
-    ambience = comp(norm(ambience, 0.095), -27, 5, 4, 92)
-    x += norm(ambience, 0.141 * x.std())
+    # Round peaks on the stereo preamp while preserving the dry attack.
+    x = x * 0.65 + 0.35 * drive(x, 1.08)
     x[:8200] = 0
     x[8200:11100] *= np.linspace(0, 1, 2900)[:, None]
     x[-104000:] *= np.cos(np.linspace(0, np.pi / 2, 104000))[:, None] ** 2

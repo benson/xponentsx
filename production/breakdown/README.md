@@ -1,5 +1,38 @@
 # xPONENTSx • breakdown
 
+[Take 37](breakdown-37.mp3) · [Lossless](breakdown-37.flac) · [Guitars](guitars-37.mp3) · [Drums](kit-37.mp3) · [Bass](bass-37.mp3) · [Bass and drums](rhythm-section-37.mp3)
+
+[Blind comparison](blind-36-37.mp3) · [Answer key](blind-key-37.txt) · [Ordered comparison](comparison-36-37.mp3)
+
+The blind reel has three pairs starting at 0:00, 0:14 and 0:28. Each pair repeats the same seven seconds with the two takes shuffled independently. All six clips measure −16 LUFS. The ordered comparison plays take 36 then take 37 at 0:15. Each half uses 0:04.92–0:12.42 and 0:16.95–0:24.45 at −15 LUFS. The full take is louder than 36, so use the comparisons to judge punch.
+
+### Performance and sound
+
+- **Pick travel.** Some downstrokes had 20–26 ms of scrape before the main attack. Aligning the stroke to that attack keeps the lead-in audible while letting the low string speak first. A fresh stroke damps the strings as the pick crosses them. I tried four initial passes, then brought more low string through the palm in the full mix.
+- **Bass and kick.** I compared the original timing, a push and a delay against the actual kick pattern. I liked the push in the first three bars, then the original half-time feel. Across 12 close pairs before 0:10.6, the median scheduled bass start went from 1.7 ms behind the kick to 4.7 ms ahead. The largest individual move was 12.3 ms. The four-note snare run and bass slide around 0:18 keep their original relationship.
+- **Kit.** The 146 hits keep their placements. On a repeated hit the close head loses some old vibration while the room and overheads ring on. The ride bell and bow share motion. I compared four kit blends, accounting for lighter stick returns and movement down the toms. The final fill leaves roughly 193 ms between the snare and the crash for one hand while the other reaches the floor tom.
+- **Room.** Short reflections arrive at the stereo mics from the two cabinets and the kit. The mix includes snare spill on the tom mics, cabinet-driven resonances, a low amp noise floor and gentle peak saturation. I compared three room levels with the previous room, then three drive settings. A little more room and pick edge come through in the exposed exchange around 0:10. The shared space is simulated. The solo prints omit the full-band room and have separate listening levels.
+- **Continuity.** Pressure and pick angle carry across strokes and relax with time. One hard pick can sharpen the attack, change the chord sweep and affect the following mute. The bassist also carries part of each timing adjustment into the next note. The same seeds repeat these gestures on rebuild.
+
+### Listening tests and references
+
+[Measurements, sources and offsets](references-37.csv) cover four songs from each of the six bands. I listened to each recording and analyzed 11 seconds per song, beginning at the listed offset in seconds, against the first 24 seconds of each study. No reference audio enters the render. The different arrangements, vocals and mastering all affect the results.
+
+| Full mix measurement | Reference median | Take 36 | Take 37 |
+| --- | ---: | ---: | ---: |
+| 100–260 Hz level relative to mix | −4.51 dB | −5.28 dB | −4.81 dB |
+| 1.8–5 kHz level relative to mix | −9.39 dB | −9.30 dB | −10.15 dB |
+| Sample peak above RMS | 8.90 dB | 11.64 dB | 10.15 dB |
+| Stereo side relative to mid | −5.07 dB | −4.78 dB | −4.77 dB |
+
+The extra low-mid weight costs some upper bite. The side signal varies more through the stops. The range columns compare the 10th and 90th percentiles in 50 ms frames. The side range uses 1.2–4.3 kHz and excludes very quiet frames. The timing columns use six-source Demucs estimates. They match nearest bass and kick candidates within 40 ms and separate successive kicks under 235 ms from wider gaps. Blank medians mean fewer than three matches. The separated bass detector missed many known attacks and estimated a roughly 28 ms lag on both studies. I used actual note starts, isolated parts and listening tests for timing decisions.
+
+The tests were my own shuffled, level-matched auditions. In the first comparison I preferred take 36 in two of three passages. The heavier revision won the opening and ending in the next shuffle. The middle needed another pass on the isolated guitar reply. These preferences do not establish how listeners would rate realism. The final mix repeated exactly, the 14 drum tracks summed within 0.000001 of the bus, and the lossless master matched the 24-bit print. The MP3 measures −9.4 LUFS and −1.0 dBTP.
+
+To rerun the analysis, give `benchmark.py` a directory containing the stereo WAV excerpts named for the last component of each track URL. Optional files ending in `-dr.wav` and `-bass.wav` supply separated parts. Additional arguments name local study WAVs without the extension. The script reads the source list from the adjacent CSV and writes results to standard output.
+
+### Previous take
+
 [Take 36](breakdown-36.mp3) · [Lossless](breakdown-36.flac) · [Guitars](guitars-36.mp3) · [Bass](bass-36.mp3)
 
 Each comparison plays take 35 first and switches to take 36 at 0:15. The two halves repeat the same excerpts at matched loudness, measured after encoding.
@@ -302,13 +335,13 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders the sustained guitar one string at a time. For older source versions use 7a13ab0 for take 35, 661a520 for take 34, 3fbc897 for take 33, b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the sustained guitar one string at a time. For older source versions use da80156 for take 36, 7a13ab0 for take 35, 661a520 for take 34, 3fbc897 for take 33, b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py
 ```
 
-In the same directory, render the full band and then the listening parts. Keep all seven Python files together in the source directory. The drums folder holds full-level float tracks for mixing. Lower the gain before listening to those individually.
+In the same directory, render the full band and then the listening parts. Keep the Python files together in the source directory. The drums folder holds full-level float tracks for mixing. Lower the gain before listening to those individually.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/timing.py

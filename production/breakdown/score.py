@@ -317,8 +317,7 @@ play(END,0,34.4,17,126)
 
 # The bass has its own phrasing, holding pedal tones under the moving
 # guitars. The short run in bar four answers a single unaccompanied guitar.
-# Preserve the last take's bass offsets in milliseconds so changes to
-# guitar picking can no longer shift the bass player's timing.
+# Base timing in milliseconds before listening to the pedals.
 bass_offset = {
     0: 11.393, 4: 8.0541, 6: -5.0683, 8: 5.4575, 12: 7.4698, 14: -3.8044,
     15: 1.1686, 16: 2.0235, 20: 3.8795, 22: -0.2556, 27: -5.7428, 28: 7.0208,
@@ -331,8 +330,37 @@ bass_offset = {
     118: -6.5507, 122: 1.0064, 124: 11.5356, 126: -3.4722, 128: 2.5498,
 }
 
+# fmt: on
+
+
+# The bassist leans into a fast foot change. Ease the hand back across
+# the next stroke instead of treating every note as a new timing error.
+def follow_pedals():
+    beats = [t for t, m in kick.events if m.type == "note_on"]
+    last = -1
+    carry = 0
+    for pos, offset in bass_offset.items():
+        at = groove(pos)
+        i = min(range(len(beats)), key=lambda j: abs(beats[j] - at))
+        carry *= math.exp(-(at - last) / 0.48)
+        # Settle into the original half-time pocket after the fill.
+        if pos < 56 and abs(beats[i] - at) < 0.04:
+            quick = i > 0 and beats[i] - beats[i - 1] < 0.235
+            target = -0.012 if quick else -0.004
+            if pos == 0:
+                target = 0.004
+            delta = beats[i] + target - (at + offset / 1000)
+            carry = 0.34 * carry + 0.66 * delta
+        yield pos, at + offset / 1000 + carry
+        last = at
+
+
+bass_times = dict(follow_pedals())
+
+
+# fmt: off
 def low(pos,k,length,v=122,art=24):
-    t=groove(pos)+bass_offset[pos]/1000
+    t=bass_times[pos]
     bass_part.note(t-.034,.018,art)
     bass_part.note(t,length*.1875,35+k,v)
     bass_part.bend(t-.005,-1700)

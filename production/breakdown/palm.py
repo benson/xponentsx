@@ -23,6 +23,17 @@ def recording(kind, note, take, side, *, full=False):
     y = sg.resample_poly(x[:, side], R, s)
     noise = np.abs(r.hp(y[:4800], 1900))
     a = np.argmax(noise > 0.20 * noise.max())
+    # A faint scratch may precede the actual pick release by over 20ms.
+    # Align to the body of the attack and retain the lead-in on both sides.
+    if not full and kind.startswith(("Sus_", "Mute_")) and "Fret" not in kind:
+        edge = r.hp(y[: 48 * 58], 1000)
+        energy = np.sum(edge.reshape(-1, 48) ** 2, axis=1)
+        center = (
+            np.argmax(energy)
+            if kind.startswith("Mute")
+            else np.argmax(energy >= energy.max() * 0.20)
+        )
+        a = 48 * center + np.argmax(abs(edge[48 * center : 48 * (center + 1)]))
     return y, a
 
 
@@ -35,10 +46,10 @@ def picks(side):
         yield from choices
 
 
-def palm(j, index, pos, art, notes, t, deck):
+def palm(j, index, pos, art, notes, t, deck, grip=0, rake=0):
     key, vel = notes[0][1:]
     strong = pos % 4 == 0
-    force = np.clip((vel - 90) / 36, 0, 1)
+    force = np.clip((vel - 90) / 36 + 0.29 * grip, 0, 1.25)
     # Retune neighboring frets to the written pitch.
     kind = "Mute_Up" if art == 21 else "Mute_Down"
     source, take = next(deck[art])
@@ -66,6 +77,8 @@ def palm(j, index, pos, art, notes, t, deck):
     # The wrist opens slightly as the pick clears the string and comes back
     # down sooner on the short return strokes. Leave the pick onset in place.
     landing = (0.025 if art == 21 else 0.044 if strong else 0.036) + 0.008 * j
+    landing *= 1 - 0.40 * grip + 0.15 * rake
+    ring *= 1 - 0.44 * grip
     ease = np.interp(
         t,
         [-0.01, 0.003, landing, landing + 0.031, landing + 0.086],
@@ -74,9 +87,20 @@ def palm(j, index, pos, art, notes, t, deck):
     if j and pos in (0, 6, 22, 34, 66, 74, 98, 106, 114):
         # One hand leaves the string looser through the end of the chug.
         ring += np.interp(t, [0.03, 0.115, 0.24, 0.32], [0, 0.04, 0.072, 0.031])
-    y *= 1 - 0.27 * ease
-    y += free * (ring + (0.055 + 0.098 * force) * ease)
+    # Keep the muted recording in front. Let more of the low
+    # open string leak through the heel when the grip eases.
+    leak = 0.50 - 0.14 * grip
+    y += ((1 - leak) * r.lp(free, 650) + leak * free) * (
+        ring + (0.064 + 0.095 * force) * ease
+    )
 
+    # On a planted downstroke more of the wound string survives the palm.
+    if art == 20:
+        y += (
+            r.lp(free, 420)
+            * np.interp(t, [0.01, 0.06, 0.13, 0.25], [0, 0.038, 0.045, 0.018])
+            * force
+        )
     # A deadened string brushes the pick on the way into the heavy strokes.
     if art == 20 and (strong or pos in (2, 22, 37, 46, 54, 74)):
         brush = pick("Mute_Fret_Down", 35, (index + j * 3) % 6 + 1, -0.006)
@@ -91,7 +115,7 @@ def palm(j, index, pos, art, notes, t, deck):
     chip, s = sf.read(scratch)
     chip = sg.resample_poly(chip, R, s)
     rasp = np.interp(
-        (t + 0.005) * R * (0.67 + 0.12 * force),
+        (t + 0.004 - 0.003 * rake) * R * (0.67 + 0.12 * force),
         np.arange(len(chip)),
         chip,
         left=0,
@@ -106,7 +130,7 @@ def palm(j, index, pos, art, notes, t, deck):
     if len(notes) > 1:
         fifth, at = recording("Mute_Down", 42, (index + j) % 3 + 1, j)
         # The fifth has its own pick pressure and the palm lands later.
-        delay = notes[1][0] - notes[0][0] + (index % 3 - 1) * 0.0012
+        delay = (notes[1][0] - notes[0][0]) * (1 + 0.32 * rake - 0.20 * grip)
         u = np.cumsum(
             11
             / 12
@@ -116,9 +140,15 @@ def palm(j, index, pos, art, notes, t, deck):
         voices[:, 1] = (
             np.interp(at + u, np.arange(len(fifth)), fifth, left=0, right=0)
             * (0.16 if strong else 0.095)
+            * (1 + 0.35 * rake)
             * np.exp(-np.maximum(t - 0.079, 0) * 2.1)
         )
     # Scrape precedes the body, then the palm settles.
-    y = r.eq(r.hp(voices, 85), 1700, 0.65, 3.2)
-    y += r.hp(y, 2200) * (0.14 + 0.62 * ease + 0.46 * np.exp(-abs(t) / 0.014))[:, None]
+    y = r.eq(r.hp(voices, 75), 195, 0.81, 3.5)
+    y = r.eq(y, 1700, 0.65, 2.1)
+    release = 0.027 + 0.014 * force - 0.011 * grip
+    y += (
+        r.hp(y, 2200)
+        * (0.12 + (1.05 + 0.45 * rake) * np.exp(-abs(t) / release))[:, None]
+    )
     return y
