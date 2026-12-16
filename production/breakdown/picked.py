@@ -106,10 +106,15 @@ def pluck(folder, string, events, wheel, size):
         sec = np.arange(count) / R
         v = (velocity / 127) ** 1.7
         direction = "Sus_Up" if art == 25 else "Sus_Down"
+        if art == 26:
+            direction = "Hammer-On"
+        elif art == 27:
+            direction = "Pull-Off"
         step = previous.get((n, direction), 0)
         previous[n, direction] = step + 1
         target, take = source(n, step)
-        x, rate = recording(folder, direction, target, take)
+        if n == 35 and art == 25:
+            target, take = 35, (2, 1, 3)[step % 3]
         bend = wheel[1, np.searchsorted(wheel[0], t + sec, side="right") - 1]
         # A heavy pick pulls the note sharp briefly. The same note
         # already in motion needs less force on the return.
@@ -120,42 +125,53 @@ def pluck(folder, string, events, wheel, size):
             pressure -= 0.046
         pull = pressure * np.exp(-sec / (0.056 + 0.011 * take))
         travel = np.cumsum(11 / 12 * 2 ** ((bend / 4096 + pull) / 12)) / R
-        # Match the settled harmonics of the low string takes to the
-        # guitar octave. Leave the initial sharp attack in the recording.
-        trim = {35: 0.14, 36: 0.29, 37: 0.31, 41: 0.04}.get(target, 0)
-        ratio = 2 ** ((n - target - trim) / 12)
-        y = playback(x, rate, travel * ratio)
-        y *= (0.45 / max(0.20, x[: int(rate * 0.38)].std())) ** 0.53
-        if target <= 37 and art != 34:
-            # The pick meets more resistance on an upstroke and on
-            # short pickups. Carry its scrape into the open string.
-            contact, sr = recording(
-                folder, direction.replace("Sus", "Mute"), target, 1 + (i + step) % 3
-            )
-            muted = playback(contact, sr, travel * ratio)
-            touch = 0.63 if art == 25 else 0.47 if off - t < 0.37 else 0.23
-            edge = np.interp(sec, [0, 0.012, 0.061, 0.133], [1, 1, 0.48, 0]) * touch
-            y += high(muted - y, 720) * edge
-        y *= np.minimum(1, sec / 0.0017)
-        y += (bite if fret == 0 else bite * 0.35) * high(y, 810)
-        y *= (
-            1
-            - np.interp(sec, [0, 0.026, 0.094, 0.23], [0, 0, 0.35, 1]) * (1 - v) * 0.45
-        )
-        # The hand settles earlier on an upstroke or to change positions.
-        # Keep the held pedal tones and both glissandi open.
-        if art != 34 and off - t < 1:
-            touch = 0.54 if art == 25 else 0.38 if n != next_n else 0.21
-            rest = np.clip((sec - (off - t) + 0.137) / 0.148, 0, 1)
-            y *= 1 - touch * rest**1.45
         age = sec - (off - t)
         if art == 34:
-            # Start the slide on the scored fret and hand over to a recorded
-            # descending string, without a second attack.
+            # Use one continuous recorded descent, including its attack.
             slide, sr = recording(folder, "Glissando_Tail", n, "")
-            motion = playback(slide, sr, travel + 3000 / sr)
-            y += (motion - y) * np.interp(sec, [0.032, 0.096, 0.153], [0, 0.53, 1])
+            y = playback(slide, sr, travel)
+            dark = sg.sosfilt(sg.butter(2, 470, fs=R, output="sos"), y)
+            y += (dark - y) * np.interp(sec, [0.007, 0.056, 0.18], [0, 0.76, 0.96])
+            y *= np.minimum(1, sec / 0.002)
         else:
+            x, rate = recording(folder, direction, target, take)
+            # Match the settled harmonics of the low string takes to the
+            # guitar octave. Leave the initial sharp attack in the recording.
+            trim = {35: 0.14, 36: 0.29, 37: 0.31, 41: 0.04}.get(target, 0)
+            ratio = 2 ** ((n - target - trim) / 12)
+            y = playback(x, rate, travel * ratio)
+            y *= (0.45 / max(0.20, x[: int(rate * 0.38)].std())) ** 0.53
+            if target <= 37 and art in (24, 25):
+                # The pick meets more resistance on an upstroke and on
+                # short pickups. Carry its scrape into the open string.
+                contact, sr = recording(
+                    folder, direction.replace("Sus", "Mute"), target, 1 + (i + step) % 3
+                )
+                muted = playback(contact, sr, travel * ratio)
+                touch = 0.63 if art == 25 else 0.47 if off - t < 0.37 else 0.23
+                edge = np.interp(sec, [0, 0.012, 0.061, 0.133], [1, 1, 0.48, 0]) * touch
+                y += high(muted - y, 720) * edge
+            if string == "B" and art in (24, 25):
+                # A muted low string supplies the unpitched fret contact.
+                raw, sr = sf.read(
+                    folder / "Ghost" / f"Low_Ghost{1 + (i * 7 + step) % 16}.flac"
+                )
+                clank = playback(raw, sr, sec * (0.90 + 0.04 * take))
+                y += high(clank, 1400) * v**2 * (0.052 if art == 25 else 0.163)
+            y *= np.minimum(1, sec / 0.0017)
+            y += (bite if fret == 0 else bite * 0.35) * high(y, 810)
+            y *= (
+                1
+                - np.interp(sec, [0, 0.026, 0.094, 0.23], [0, 0, 0.35, 1])
+                * (1 - v)
+                * 0.45
+            )
+            # The hand settles earlier on an upstroke or to change positions.
+            # Keep the held pedal tones open.
+            if off - t < 1:
+                touch = 0.54 if art == 25 else 0.38 if n != next_n else 0.21
+                rest = np.clip((sec - (off - t) + 0.137) / 0.148, 0, 1)
+                y *= 1 - touch * rest**1.45
             release, rr = recording(folder, "Release", target, 1 + i % 3)
             rel = playback(release, rr, age * 11 / 12 * ratio)
             y += high(rel, 190) * noise * np.interp(age, [0, 0.006, tail], [0, 1, 1])
@@ -195,6 +211,7 @@ def auditions(folder, sample_dir, amp, duration):
         ]
         x = pluck(sample_dir, string, events, np.array([[0], [-1700]]), round(3.95 * R))
         for t, off, n, velocity, art in events:
+            part.note(i * size / R + t - 0.034, 0.018, art)
             part.note(i * size / R + t, off - t, n, velocity)
         sequence[i * size : (i + 1) * size] = x * 0.075 / x.std()
     processed = amp(sequence, part)

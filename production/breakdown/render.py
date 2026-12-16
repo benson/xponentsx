@@ -438,7 +438,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
         if n == "right":
             main = norm(0.64 * main + 0.36 * cab(y, "UR_Edge"))
         z = hp(main, 84)
-        z += norm(lp(hp(bottom, 155), 5080), 0.245)
+        z += norm(lp(hp(bottom, 155), 5080), 0.225)
         z = eq(z, 4080, 2.8, 2.7 if n == "left" else 3.5)
         z = eq(eq(z, 305, 1.12, -6.3), 1850, 1.3, trim)
         # The driven amp flattens the level difference between return
@@ -516,7 +516,7 @@ def guitars(looser=False, *, prefix=None, texture="textureamp", separate=False):
         lag = round(tap * R)
         g[lag:] += gain * bleed[:-lag]
     g = room(g + extra[:, None], 0.075, 0.32)
-    g = eq(eq(g, 148, 1.5, 4.9), 655, 0.87, -2.8)
+    g = eq(eq(g, 148, 1.6, 5.83), 655, 0.87, -2.74)
     g = eq(eq(g, 3320, 2.8, -2.1), 5950, 1.65, -5.9)
     g = eq(eq(g, 1060, 1.42, -0.8), 2220, 1.82, -2.1)
     # Ease the cabinet resonance back between downstrokes.
@@ -574,14 +574,15 @@ def bass_amp(x, exercise=None):
     )
     weight = norm(lp(hp(weight, 135), 750))
     # Drive the mids hard, keeping the low end on the separate body path.
-    pre = eq(lp(hp(x, 180), 5000), 1160, 1.1, 4)
+    pre = eq(lp(hp(x, 180), 5000), 1160, 1.1, 1)
     grit = sg.resample_poly(
         np.tanh(sg.resample_poly(pre, 3, 1) * 32 + 0.22) - np.tanh(0.22), 1, 3
     )
-    grit = norm(eq(lp(hp(grit, 165), 2300), 770, 1, 2.5))
+    grit = norm(eq(lp(hp(grit, 165), 2300), 670, 1, -1.5))
     amplify("grind", "6505mxr", 1, pre, R)
     stack = lp(hp(cab(read("grindamp"), "Eminence"), 200), 2960)
-    stack = eq(eq(stack, 2470, 1.1, -4), 860, 1.25, 3.7)
+    stack = eq(eq(stack, 2470, 1.1, -3), 880, 1.25, -1.4)
+    stack = eq(stack, 1580, 3.7, -5.3)
     # Follow the dry string through the rests so the amp doesn't lift hiss.
     env = np.sqrt(uniform_filter1d(x.astype(float) ** 2, round(R * 0.0625)).clip(0))
     stack = norm(
@@ -590,7 +591,7 @@ def bass_amp(x, exercise=None):
             env, [0, 0.0015, 0.009, 0.026, 0.1, 0.24], [0, 0.07, 0.39, 0.8, 1, 1.07]
         )
     )
-    pick = hp(x, 1030)
+    pick = lp(hp(x, 1840), 6500)
     pick = norm(comp(norm(pick, 0.068), -22, 3.4, 9, 88))
     accent = accents(
         exercise or bass_part,
@@ -598,17 +599,33 @@ def bass_amp(x, exercise=None):
         [0, 1, 0.9, 0.23, 0],
         0.009,
     )
-    # Ease the metallic attacks on the exposed fill and the sixth bar.
-    edge = np.interp(
-        np.arange(len(x)) / R,
-        [11.08, 11.15, 11.88, 12.08, 15.70, 15.8, 15.95, 16.06],
-        [1, 0.66, 0.66, 1, 1, 0.75, 0.75, 1],
-    )
-    if exercise is not None:
-        edge = 1
+    # Let hard accents carry the grind. Pull the saturated mids back
+    # on a lighter return without taking weight out of the note.
+    import picked
+
+    contact = np.ones_like(x)
+    for at, off, _, v, art in picked.performance(exercise or bass_part):
+        start = max(0, round((at - 0.005) * R))
+        section = contact[start : round((off + 0.003) * R)]
+        if not len(section):
+            continue
+        t = np.arange(len(section)) / R
+        strength = np.interp(v, [98, 112, 121, 127], [0.38, 0.65, 0.90, 1.22])
+        if art == 25:
+            # Let the returning pick die away before the following downbeat.
+            profile = [1, 0.83 * strength, 0.68 * strength, 0.41, 0.32]
+        elif art in (26, 27):
+            profile = [1, 0.68, 0.65, 0.84, 0.89]
+        elif art == 34:
+            profile = [1, 0.76, 0.64, 0.28, 0.33]
+        else:
+            profile = [1, strength, strength, 0.79, 0.91]
+        section *= np.interp(t, [0, 0.005, 0.048, 0.125, 0.20], profile)
+        # Ease out under the release, ahead of the next note.
+        section += (1 - section) * np.clip((t - t[-1] + 0.012) / 0.012, 0, 1)
     return norm(
-        (body + 0.18 * weight + 0.21 * grit + 0.31 * stack + 0.056 * pick * edge)
-        * (1 + 0.12 * accent)
+        (body + 0.25 * weight + (0.155 * grit + 0.269 * stack + 0.074 * pick) * contact)
+        * (1 + 0.105 * accent)
     )
 
 
@@ -671,7 +688,7 @@ def mix(g, b, d, *, knee=1.23):
         ]
     )
     b = b + hp(b, 520) * 0.62 * (bass_ride[:, 0] - 1)
-    x = g * strings * 0.269 + b[:, None] * 0.158 * bass_ride + d[: len(g)] * drums
+    x = g * strings * 0.298 + b[:, None] * 0.165 * bass_ride + d[: len(g)] * drums
     x = hp(eq(x, 340, 1.6, -1.4), 33)
     # A short compressed room return shared by the whole band.
     ambience = room(x, 1, 0.24) - x

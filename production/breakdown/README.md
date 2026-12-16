@@ -1,5 +1,25 @@
 # xPONENTSx • breakdown
 
+[Take 36](breakdown-36.mp3) · [Lossless](breakdown-36.flac) · [Guitars](guitars-36.mp3) · [Bass](bass-36.mp3)
+
+Each comparison plays take 35 first and switches to take 36 at 0:15. The two halves repeat the same excerpts at matched loudness, measured after encoding.
+
+| Comparison | First excerpt | Second excerpt | LUFS per half |
+| --- | --- | --- | --- |
+| [Band](comparison-35-36.mp3) | 0:10.44–0:17.94 | 0:23.85–0:31.35 | −15.0 |
+| [Guitars](guitars-35-36.mp3) | 0:00–0:07.50 | 0:23.85–0:31.35 | −16.0 |
+| [Bass](bass-35-36.mp3) | 0:03.10–0:10.60 | 0:11.05–0:18.55 | −20.0 |
+
+### Guitar sustain and bass attacks
+
+I auditioned six mixes against 20-second passages of Paid In Blood, Chaos Collected, Death At Work (All Null), Abhorrent Form, Conditioned For Terror and Crush, starting at the offsets in the take 24 table. I compared the mixes, isolated our own instruments, and used six-source Demucs to estimate guitar and bass parts from the records and both of our mixes. These estimates have bleed. All instrument recordings in take 36 come from the existing libraries.
+
+- The last chord of our study starts at 0:24.29. The old separate high harmonic took over as the low strings died away. I tried a broad gain lift, independent sustain for the low strings and upper partials, then resonances driven by the chord itself. The last approach kept more of the roughness I heard in the hold around 1:34 of Paid In Blood. In the guitar solos, 3.1–5.6 kHz energy dropped about 10 dB in take 35 and 2 dB here, comparing 0:24.30–0:24.80 with 0:26.30–0:26.80 using a Hann window on each channel. I also used harder low-string takes and kept more of the pick edge on the shorter held chords.
+- The bare bass in Abhorrent Form around 0:30 separates a short metallic hit from the low note. I tried shaping the distortion alone, blending in recorded dead-string contact, then giving the softer returns their own decay. The exposed run has a hammer-on at 0:11.73 and a pull-off at 0:12.10. Each slide now uses one continuous recording without the second programmed dive. Across 28 open-string notes, the 10th–90th percentile spread of attack levels at 720–1600 Hz grew from about 1.5 to 7.5 dB, measured 5–55 ms after each onset with a third-order Butterworth bandpass.
+- The guitar and bass have slightly more weight in the mix. All note starts, the eight bars and the 31.35-second length are unchanged. The isolated drum render matched take 35 sample for sample. The lossless master matches the 24-bit render. The full MP3 measures −10.7 LUFS and −1.0 dBTP.
+
+### Previous take
+
 [Take 35](breakdown-35.mp3) · [Lossless](breakdown-35.flac) · [Guitars](guitars-35.mp3) · [Bass](bass-35.mp3) · [Drums](kit-35.mp3)
 
 [Matched comparison](comparison-34-35.mp3) plays take 34 first and switches to 35 at 0:15. Each half uses 0:00–0:07.50 and 0:09.18–0:16.68 from the study and measures −15.0 LUFS after encoding. The full take is 31.35 seconds, with the same eight bars and ringing chord. The solo prints have their own playback levels.
@@ -282,7 +302,7 @@ Drums from [MuldjordKit v1.0](https://github.com/sfzinstruments/DrumGizmo.Muldjo
 
 ## Rebuild
 
-Use an empty working directory outside the checkout. The first pass renders the sustained guitar one string at a time. For older source versions use 661a520 for take 34, 3fbc897 for take 33, b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
+Use an empty working directory outside the checkout. The first pass renders the sustained guitar one string at a time. For older source versions use 7a13ab0 for take 35, 661a520 for take 34, 3fbc897 for take 33, b093682 for take 32, 95ab4e8 for take 31, 7eba75e for take 30, dbb1b27 for take 29, f3e12ea for take 28, bc7700a for take 27, d12d071 for take 26, 0806f8b for take 25, eeec355 for take 24, 9f39132 for take 23, ad725a8 for take 22, 8fa9c2c for take 21, 980f6b0 for take 20, f2b748d for take 19 or 591b604 for take 18. Sample selection can vary between renders.
 
 ```sh
 uv run --python 3.11 /path/to/production/breakdown/render.py

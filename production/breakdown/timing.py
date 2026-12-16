@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["numpy==2.4.6", "scipy==1.17.1", "mido==1.3.3", "pedalboard==0.9.26", "soundfile==0.14.0"]
 # ///
-"""Take 35. Run after render.py in the same scratch directory."""
+"""Take 36. Run after render.py in the same scratch directory."""
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -140,6 +140,7 @@ def power_chord(j, pos, notes, t, deck, release, space, *, lanes=None):
     y = np.zeros((len(t), len(notes)))
     if lanes is None:
         lanes = fingering([key for _, key, _ in notes], j)
+    hard = {0: (2, 4), 32: (1, 3), 70: (3, 1), 96: (4, 2), sc.END: (4, 2)}
     for k, (at, key, v) in enumerate(notes):
         lane = lanes[k]
         fret = key - OPEN[j][lane]
@@ -149,7 +150,13 @@ def power_chord(j, pos, notes, t, deck, release, space, *, lanes=None):
         # Alternate neighboring recorded frets on repeated voicings and
         # restore the written pitch before the attack settles.
         offset = (0, 0, 0, 1, -1, 1, 0, -1, 1)[stroke % 9] if pos != sc.END else 0
-        raw, onset = recording("Sus_Down", key + offset, take, j, full=pos == sc.END)
+        if pos in hard and key == 35 and k == 0:
+            offset = 0
+            raw, onset = recording("Sus_EX", key, hard[pos][j], j, full=pos == sc.END)
+        else:
+            raw, onset = recording(
+                "Sus_Down", key + offset, take, j, full=pos == sc.END
+            )
         landing = (at - notes[0][0]) * spacing
         u = t - landing
         cents = -47 + 6 * j + (-2, 2, 0)[take - 1]
@@ -217,7 +224,7 @@ def power_chord(j, pos, notes, t, deck, release, space, *, lanes=None):
         shift = (0, 0.018, 0.032)[k] * (1.6 if j else 1)
         linger = (0.043, 0.058, 0.071)[k] if space else (0.010, 0.017, 0.023)[k]
         age = np.maximum(0, t - release - shift)
-        level = np.exp(-age / linger) * (0.213, 0.175, 0.104 if not catch else 0.06)[k]
+        level = np.exp(-age / linger) * (0.254, 0.162, 0.108 if not catch else 0.06)[k]
         if k == 1 and j == 1 and pos in (8, 40, 68):
             level *= 1.37
         # The treble edge of the pick catches different amounts of the
@@ -232,23 +239,50 @@ def power_chord(j, pos, notes, t, deck, release, space, *, lanes=None):
     return r.eq(r.hp(y, 78), 1460, 1, 3.3)
 
 
-def harmonic(wave, u):
-    # Let the upper harmonic emerge from the last sustained chord.
-    file = root / "Natural_Harmonics/b4_Natural_Harmonics1.flac"
-    harm, s = sf.read(file, always_2d=True)
-    bend = np.interp(
-        u, [0, 0.102, 0.24, 0.32, 0.41, 1, 2.6], [0, 0, 0.46, 0.29, 0.03, 0.05, -0.12]
+def sustain(wave, u, j):
+    # Restore the slowly dying upper partials independently of the low
+    # strings. Use the level just after contact as the sustained tone.
+    age = np.maximum(0, u)
+
+    def support(x, ceiling, amount):
+        rms = np.sqrt(ndi.uniform_filter1d(x**2, round(0.21 * R), axis=0).clip(0))
+        reference = rms[(u > 0.095) & (u < 0.17)].mean(axis=0)
+        gain = np.clip(reference / (rms + 1e-10), 0.9, ceiling)
+        return x * (
+            1 + (gain * amount - 1) * np.clip((age - 0.11) / 0.36, 0, 1)[:, None]
+        )
+
+    def treble(f):
+        return sg.sosfiltfilt(
+            sg.butter(2, f, fs=R, btype="high", output="sos"), wave, axis=0
+        )
+
+    mid, edge = treble(550), treble(1850)
+    wave = (
+        support(wave - mid, 7, 1)
+        + support(mid - edge, 50, 1.45)
+        + support(
+            edge, 100, np.interp(age, [1.2, 3.6, 5.4], [1.38, 1.91, 2.4])[:, None]
+        )
     )
-    rate = s / R * 11 / 12 * 2 ** ((-0.43 + bend) / 12)
-    h = np.interp(np.cumsum(rate) + s * 0.09, np.arange(len(harm)), harm[:, 1])
-    amount = np.interp(
-        u,
-        [0, 0.8, 1.64, 2.62, 3.89, 4.56, 5.8, 6.75],
-        [0, 0.002, 0.017, 0.056, 0.152, 0.186, 0.12, 0.008],
-    )
-    lose_grip = amount * 2.9
-    wave *= (1 - lose_grip)[:, None]
-    wave[:, 2] += h * amount
+    # Feed some of the chord back through the resonant strings. Excite
+    # each overtone with the recorded chord, letting the strings beat.
+    drive = r.hp(wave.sum(1), 175)
+    for k, f in enumerate((55, 82.41, 110)):
+        signal = np.zeros_like(drive)
+        for harmonic in (3, 5, 7, 9, 12, 15, 18):
+            b, a = sg.iirpeak(
+                f * harmonic * (0.996 if j == 0 else 1.004), 55 + harmonic * 3, fs=R
+            )
+            signal += sg.lfilter(b, a, drive)
+        lag = (245, 418)[j]
+        wave[lag:, k] += (
+            signal[:-lag]
+            * np.interp(
+                age[lag:], [0.25, 1.5, 3.5, 5.5, 6.6], [0, 0.15, 0.32, 0.58, 0.12]
+            )
+            * (0.8, 0.54, 0.36)[k]
+        )
     return wave
 
 
@@ -360,6 +394,12 @@ def play_channel(j):
         age = np.maximum(0, t - stop)
         if art == 17 and pos not in glides:
             wave = power_chord(j, pos, notes, t - begin, strings, stop - begin, space)
+            if pos != sc.END and length > 0.60:
+                hold = np.interp(
+                    t - begin, [0.08, 0.27, 0.54, 0.89], [0, 0.28, 0.61, 0.88]
+                )
+                wave += r.hp(wave, 1120) * hold[:, None] * 1.37
+                wave *= 1 + 0.17 * hold[:, None]
             if pos == sc.END:
                 wave *= x[: len(t)].std() / wave.sum(axis=1).std()
         elif pos in glides:
@@ -383,8 +423,8 @@ def play_channel(j):
                 wave *= np.exp(-age / (0.014 if move else 0.009))[:, None]
         else:
             wave = (x[: b - a] * np.exp(-age / 0.018))[:, None]
-        if j and pos == sc.END:
-            wave = harmonic(wave, t - begin)
+        if pos == sc.END:
+            wave = sustain(wave, t - begin, j)
         if pos in (10, 34, 38, 55, 65):
             wave = wave * (0.67 if j == 0 else 0.68)
         if pos in (20, 34, 39, 55, 66, 84):
@@ -452,20 +492,20 @@ if __name__ == "__main__":
         list(pool.map(make, range(2)))
         list(pool.map(play_channel, range(2)))
     guitars = r.guitars(looser=True, prefix="timed-", texture="timed-texture")
-    sf.write("take35-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
+    sf.write("take36-guitars.wav", r.solo(guitars), R, subtype="PCM_24")
     bass = r.bass()
-    sf.write("bass-35.wav", bass * (0.87 / abs(bass).max()), R, subtype="PCM_24")
+    sf.write("bass-36.wav", bass * (0.87 / abs(bass).max()), R, subtype="PCM_24")
     drums = r.export_kit_stems("drums")
     sf.write(
-        "take35-rhythm.wav",
+        "take36-rhythm.wav",
         r.mix(np.zeros_like(guitars), bass, drums),
         R,
         subtype="PCM_24",
     )
     sf.write(
-        "kit-35.wav",
+        "kit-36.wav",
         r.mix(np.zeros_like(guitars), np.zeros_like(bass), drums),
         R,
         subtype="PCM_24",
     )
-    sf.write("breakdown-35.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")
+    sf.write("breakdown-36.wav", r.mix(guitars, bass, drums), R, subtype="PCM_24")
